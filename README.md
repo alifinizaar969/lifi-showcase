@@ -138,6 +138,7 @@ migrations, deploys the Worker, and uploads the secrets. Before that, add the va
 
 ## License
 
-No license has been chosen yet, so all rights are reserved unless stated otherwise. The fonts in
-`pwa/public/fonts/` are under the SIL Open Font License, and Three.js is under the MIT license
-(see the bundled license files).
+Released under the MIT License. See LICENSE.
+
+The fonts in `pwa/public/fonts/` are under the SIL Open Font License, and Three.js is under the MIT
+license (see the bundled license files).
