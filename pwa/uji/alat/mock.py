@@ -332,6 +332,8 @@ class H(BaseHTTPRequestHandler):
             return kirim_sse([{"type":"server_tool_use","id":"srv1","name":"web_search","input":{"query":"FSTVLST konser Jogja"}},
                 {"type":"web_search_tool_result","tool_use_id":"srv1","content":[{"type":"web_search_result","url":"https://contoh.id/fstvlst","title":"FSTVLST manggung di Jogja","encrypted_content":"x"}]},
                 {"type":"text","text":"FSTVLST bakal manggung minggu depan di Jogja."}],'end_turn')
+        if 'deadline minggu ini' in low:  # balasan contoh untuk screenshot README (docs/screenshots/chat.png)
+            return kirim_sse([{"type":"text","text":"Ada 2 tugas yang tenggatnya minggu ini:\n\n| Tugas | Tenggat |\n|---|---|\n| **Laporan Praktikum** (Basis Data) | Rabu, 23.59 |\n| **Esai Filsafat** | Jumat, 12.00 |\n\nLaporan Praktikum paling mepet. Mau aku blok 2 jam sore ini buat nyicil?"}],'end_turn')
         return kirim_sse([{"type":"text","text":"Halo **raka** dari Claude! Kamu bilang: "+teks+". \n- poin satu\n- poin dua"}],'end_turn')
     def do_GET(self):
         with open(LOG, 'a') as f: f.write(json.dumps({"path": self.path, "auth": self.headers.get('Authorization')}) + '\n')

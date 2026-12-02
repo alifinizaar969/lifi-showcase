@@ -13,8 +13,6 @@ permissions and a strict boundary around the owner's private data.
 
 ## Screenshots
 
-<!-- Put real screenshots in docs/screenshots/ with these file names (or update the paths). -->
-
 | Chat | Dashboard | 3D "Home" view |
 |---|---|---|
 | ![Chat](docs/screenshots/chat.png) | ![Dashboard](docs/screenshots/dashboard.png) | ![Home](docs/screenshots/home.png) |
