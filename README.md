@@ -73,6 +73,7 @@ flowchart LR
 | `pwa/migrations/` | D1 schema migrations |
 | `pwa/uji/` | Tests (`unit/`, `api/`, `ui/`, `mutu/`) and a mock server for Notion, AI, and calendar APIs |
 | `scripts/` | Python automation run by GitHub Actions, with tests in `scripts/uji/` |
+| `prototipe/suara/` | Standalone speech-to-text prototype for the chat box (browser Web Speech API with Web Audio silence detection), no dependencies, separate from the main app |
 | `memori/` | Runtime state written by the automation scripts (fake sample data in this repo) |
 | `.github/workflows/` | Deploy, briefing, event, recap, bill, and test workflows |
 
