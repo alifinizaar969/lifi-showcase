@@ -1,0 +1,50 @@
+name: Li-Fi · Uji mutu
+
+# Menjalankan pwa/uji/mutu/uji_mutu.py di Worker lokal (wrangler dev) dengan Claude/Gemini asli dan Notion/Kalender tiruan.
+# Tidak menyentuh production maupun data pribadi. Biaya Claude ±$0,5 per putaran. Hasil disimpan di cabang hasil-uji-mutu.
+on:
+  workflow_dispatch:
+  push:
+    branches: [uji-mutu, 'stabilisasi-*']
+    paths: ['pwa/uji/mutu/**', 'pwa/src/**', '.github/workflows/lifi-uji-mutu.yml']
+
+concurrency:
+  group: lifi-uji-mutu
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  uji:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: pwa/package-lock.json
+      - name: Pasang alat
+        working-directory: pwa
+        run: npm ci
+      - name: Jalankan uji mutu
+        env:
+          MUTU_AI_ASLI: '1'
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          HASIL: /tmp/hasil-mutu
+        run: bash pwa/uji/mutu/jalan_mutu.sh
+      - name: Log Worker bila gagal
+        if: failure()
+        run: tail -80 /tmp/wrangler-mutu.log || true
+      - name: Simpan hasil ke cabang hasil-uji-mutu
+        if: always()
+        run: |
+          [ -f /tmp/hasil-mutu/hasil.json ] || exit 0
+          git config user.name "lifi-uji-mutu"; git config user.email "lifi-uji-mutu@users.noreply.github.com"
+          git checkout --orphan hasil-sementara
+          git rm -rfq . && git clean -fdq
+          cp /tmp/hasil-mutu/* .
+          git add -A && git commit -qm "Hasil uji mutu ${GITHUB_SHA::7} (run ${GITHUB_RUN_ID})"
+          git push -fq origin HEAD:hasil-uji-mutu

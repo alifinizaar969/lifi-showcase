@@ -1,0 +1,65 @@
+name: Li-Fi · Regresi penuh
+
+on:
+  push:
+    branches: [hemat-biaya, 'percobaan/suara-ke-teks', 'perbaikan/sesuaikan-popover', 'fitur/geser-tutup-lembar', 'fitur/tarik-isi-dasbor-profil', 'fitur/rumah-lifi', 'fitur/rumah-kalcer', 'fitur/rumah-hidup', 'fitur/rumah-taman']
+    paths: ['.github/workflows/lifi-regresi.yml', 'pwa/**', 'scripts/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lifi-regresi-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  regresi:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      CI: 'true'
+      WRANGLER_SEND_METRICS: 'false'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: pwa/package-lock.json
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Pasang dependensi
+        run: |
+          npm ci --prefix pwa
+          python3 -m pip install playwright cryptography
+          python3 -m playwright install --with-deps chromium
+          python3 -m playwright install chrome
+      - name: Siapkan konfigurasi palsu
+        run: cp pwa/uji/.dev.vars.uji.contoh pwa/.dev.vars
+      - name: Periksa bundel rumah
+        run: |
+          npm run rumah --prefix pwa
+          git diff --exit-code -- pwa/public/rumah-3d.js pwa/public/rumah-3d.js.LEGAL.txt
+      - name: Periksa Rumah sebelum regresi penuh
+        run: python3 pwa/uji/alat/semua.py 1 uji_rumah_unit.mjs uji_rumah_lifi.py uji_halaman_rumah.py
+      - name: Jalankan semua regresi dari keadaan bersih
+        run: |
+          set -o pipefail
+          python3 pwa/uji/alat/semua.py | tee /tmp/regresi.log
+      - name: Simpan hasil dan log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: regresi-${{ github.sha }}
+          retention-days: 7
+          path: |
+            /tmp/hasil-semua-uji.json
+            /tmp/regresi.log
+            /tmp/wrangler.log
+            /tmp/wrangler2.log
+            /tmp/mock.log
+            /tmp/mockpush.log
+            /tmp/lifi-uji/ibu*.png
+            /tmp/lifi-uji/rumah*.png

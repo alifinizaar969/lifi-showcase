@@ -1,0 +1,71 @@
+name: Li-Fi · Ringkasan
+
+on:
+  # Dipicu aplikasi Li-Fi (cron Worker) sesuai jam di tab Pengingat; client_payload.mode = pagi | malam
+  repository_dispatch:
+    types: [lifi-ringkasan]
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "pagi atau malam"
+        type: choice
+        options: [pagi, malam]
+        default: pagi
+
+permissions:
+  contents: write
+
+concurrency:
+  group: lifi-memori
+  cancel-in-progress: false
+
+jobs:
+  ringkasan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Pasang pustaka kalender
+        run: pip install --quiet icalendar recurring-ical-events
+      - name: Tentukan mode
+        id: mode
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "mode=${{ inputs.mode }}" >> "$GITHUB_OUTPUT"
+          elif [ "${{ github.event.client_payload.mode }}" = "malam" ]; then
+            echo "mode=malam" >> "$GITHUB_OUTPUT"
+          else
+            echo "mode=pagi" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Jalankan Li-Fi
+        env:
+          NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
+          NOTION_DB_TUGAS: ${{ secrets.NOTION_DB_TUGAS }}
+          NOTION_DB_TAGIHAN: ${{ secrets.NOTION_DB_TAGIHAN }}
+          NOTION_DB_TRANSAKSI: ${{ secrets.NOTION_DB_TRANSAKSI }}
+          NOTION_DB_BUDGETING: ${{ secrets.NOTION_DB_BUDGETING }}
+          NOTION_DB_ARSIP: ${{ secrets.NOTION_DB_ARSIP }}
+          NOTION_DB_TEMPAT: ${{ secrets.NOTION_DB_TEMPAT }}
+          NOTION_PAGE_PROFIL: ${{ secrets.NOTION_PAGE_PROFIL }}
+          NOTION_PAGE_KALENDER_AKADEMIK: ${{ secrets.NOTION_PAGE_KALENDER_AKADEMIK }}
+          IBADAH_ICS_URL: ${{ secrets.IBADAH_ICS_URL }}
+          BMKG_ADM4: ${{ secrets.BMKG_ADM4 }}
+          BMKG_ADM4_KAMPUNG: ${{ secrets.BMKG_ADM4_KAMPUNG }}
+          BMKG_KECAMATAN_DOMISILI: ${{ secrets.BMKG_KECAMATAN_DOMISILI }}
+          BMKG_KECAMATAN_KAMPUNG: ${{ secrets.BMKG_KECAMATAN_KAMPUNG }}
+          LOKASI_DOMISILI: ${{ secrets.LOKASI_DOMISILI }}
+          LOKASI_KAMPUNG: ${{ secrets.LOKASI_KAMPUNG }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GCAL_ICS_URL: ${{ secrets.GCAL_ICS_URL }}
+          LIFI_SESI_RAHASIA: ${{ secrets.LIFI_SESI_RAHASIA }}   # kunci kirim notifikasi ke aplikasi Li-Fi
+          LIFI_PWA_URL: ${{ vars.LIFI_PWA_URL }}
+          PRIVASI: ${{ vars.PRIVASI || 'ketat' }}
+          GEMINI_MODEL: ${{ vars.GEMINI_MODEL || 'gemini-flash-latest,gemini-2.5-flash' }}
+        run: python3 scripts/lifi.py ${{ steps.mode.outputs.mode }}
+      - name: Simpan memori Li-Fi
+        run: |
+          git config user.name "lifi-bot"
+          git config user.email "lifi-bot@users.noreply.github.com"
+          git add memori/riwayat.json
+          git commit -m "Li-Fi: perbarui memori" || echo "Tidak ada perubahan"
+          git pull --rebase --quiet || true
+          git push

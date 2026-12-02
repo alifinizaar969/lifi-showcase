@@ -1,0 +1,115 @@
+import asyncio, os
+from playwright.async_api import async_playwright, expect
+async def main():
+    async with async_playwright() as p:
+        b=await p.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox'])
+        pg=await (await b.new_context(viewport={'width':390,'height':844},has_touch=True,is_mobile=True)).new_page(); errs=[]
+        pg.on('pageerror',lambda e:errs.append(str(e)))
+        await pg.goto('http://localhost:8787'); await pg.wait_for_timeout(800)
+        await pg.fill('#input-sandi','sandi-uji-123'); await pg.wait_for_timeout(150); await pg.click('#btn-masuk')
+        await expect(pg.locator('#lock-screen-overlay')).to_be_hidden(timeout=5000)
+        for t in ['uji satu','uji dua']:
+            await pg.fill('#chat-input',t); await pg.click('#btn-kirim'); await pg.wait_for_timeout(1800)
+        r={}
+        await pg.evaluate('bukaPanel()'); await pg.wait_for_timeout(900)
+        hitung = lambda: pg.evaluate("fetch('/api/panel').then(r=>r.json()).then(d=>d.tanpa.jumlah+d.folder.reduce((a,f)=>a+f.jumlah,0))")
+        n0 = await hitung()
+        await pg.locator('#history-list-container .baris-panel').first.click(button='right'); await pg.wait_for_timeout(500)
+        r['tekan lama membuka menu obrolan'] = await pg.locator('#aksi-modal').is_visible()
+        await pg.locator('#aksi-daftar [data-pilih="ubahnama"]').click(); await pg.wait_for_timeout(500)
+        await pg.fill('#konf-input','Nama baru uji'); await pg.press('#konf-input','Enter'); await pg.wait_for_timeout(900)
+        r['ubah nama riwayat']=await pg.locator('#history-list-container', has_text='Nama baru uji').count()==1
+        r['kolom nama tertutup']=not await pg.locator('#konf-input').is_visible()
+        await pg.locator('#history-list-container .baris-panel').first.click(button='right'); await pg.wait_for_timeout(500)
+        await pg.locator('#aksi-daftar [data-pilih="hapus"]').click(); await pg.wait_for_timeout(500)
+        r['modal konfirmasi tampil']=await pg.locator('#modal-konfirmasi').is_visible()
+        await pg.click('#konf-batal'); await pg.wait_for_timeout(200); r['batal tutup modal']=not await pg.locator('#modal-konfirmasi').is_visible()
+        await pg.locator('#history-list-container .baris-panel').first.click(button='right'); await pg.wait_for_timeout(500)
+        await pg.locator('#aksi-daftar [data-pilih="hapus"]').click(); await pg.wait_for_timeout(500); await pg.click('#konf-ya'); await pg.wait_for_timeout(900)
+        n1 = await hitung()
+        r['riwayat berkurang']=(n1==n0-1)
+        await pg.evaluate('bukaPanel()'); await pg.click('#btn-pengaturan'); await pg.evaluate("document.querySelectorAll('#settings-modal .baris-lipat').forEach(x=>x.classList.add('buka'))"); await pg.wait_for_timeout(500); await pg.click('#btn-ke-memori'); await pg.wait_for_timeout(500)
+        await pg.click('#btn-tambah-memori'); await pg.fill('#memori-baru-isi','Ingatan uji regresi'); await pg.click('#form-memori-baru button[type=submit]'); await pg.wait_for_timeout(700)
+        card=pg.locator('#memori-daftar .kartu-kertas', has_text='Ingatan uji regresi').first
+        r['memori tambah']=await card.count()==1
+        await card.locator('[data-aksi-memori="ubah"]').click(); await pg.wait_for_timeout(200)
+        await pg.locator('#memori-daftar textarea').first.fill('Ingatan uji diubah'); await pg.locator('[data-aksi-memori="simpan"]').first.click(); await pg.wait_for_timeout(700)
+        card=pg.locator('#memori-daftar .kartu-kertas', has_text='Ingatan uji diubah').first; r['memori ubah']=await card.count()==1
+        await card.locator('[data-aksi-memori="sematkan"]').click(); await pg.wait_for_timeout(600)
+        r['pin tampil']=await pg.locator('#memori-daftar .lencana-pin').count()>=1
+        await pg.locator('#memori-daftar .kartu-kertas', has_text='Ingatan uji diubah').first.locator('[data-aksi-memori="hapus"]').click(); await pg.wait_for_timeout(300)
+        await pg.click('#konf-ya'); await pg.wait_for_timeout(700)
+        r['memori hapus']=await pg.locator('#memori-daftar', has_text='Ingatan uji diubah').count()==0
+        await pg.click('#sub-skill'); await pg.wait_for_timeout(800)
+        sw=pg.locator('[data-skill-alih]').first; a0=await sw.get_attribute('aria-checked'); await sw.click(); await pg.wait_for_timeout(700)
+        a1=await pg.locator('[data-skill-alih]').first.get_attribute('aria-checked'); r['skill toggle']=a0!=a1
+        await pg.locator('[data-skill-alih]').first.click(); await pg.wait_for_timeout(500)
+        await pg.locator('[data-skill-edit]').first.click(); await pg.wait_for_timeout(400); r['editor skill']=await pg.locator('#skill-modal').is_visible()
+        await pg.click('#btn-tutup-skill'); await pg.wait_for_timeout(200)
+        r['api ringkas agent']=await pg.evaluate("fetch('/api/agent/ringkas').then(r=>r.json()).then(d=>Array.isArray(d.perlu)&&Array.isArray(d.kebiasaan))")
+        r['memori menimpa, panel tetap terbuka']=await pg.evaluate("document.getElementById('app').classList.contains('panel-buka')")
+        await pg.click('#btn-tutup-memori'); await pg.wait_for_timeout(200)
+        await pg.click('#btn-tutup-pengaturan'); await pg.evaluate('tutupPanel()'); await pg.wait_for_timeout(400); await pg.click('#btn-logo'); await pg.click('#btn-ke-agent'); await pg.wait_for_timeout(1500)
+        await pg.click('#rumah-tab-pengaturan')
+        sk=pg.locator('[data-saklar]').first; c0=await sk.get_attribute('aria-checked'); await sk.click(); await pg.wait_for_timeout(800)
+        r['saklar jadwal']=(await pg.locator('[data-saklar]').first.get_attribute('aria-checked'))!=c0
+        await pg.locator('[data-saklar]').first.click(); await pg.wait_for_timeout(600)
+        await pg.click('#rumah-panel-pengaturan [data-rumah-tutup]'); await pg.click('#btn-tutup-agent'); await pg.evaluate('bukaPanel()'); await pg.click('#btn-pengaturan'); await pg.evaluate("document.querySelectorAll('#settings-modal .baris-lipat').forEach(x=>x.classList.add('buka'))"); await pg.wait_for_timeout(500)
+        await pg.click('[data-tema="gelap"]'); r['tema gelap']=await pg.evaluate("document.documentElement.classList.contains('gelap')")
+        await pg.click('[data-tema="terang"]'); r['tema terang']=not await pg.evaluate("document.documentElement.classList.contains('gelap')")
+        await pg.click('#btn-tutup-pengaturan')
+        await pg.evaluate('bukaPanel()'); await pg.click('#btn-notif'); await pg.wait_for_timeout(600); r['notif buka']=await pg.locator('#notif-modal').is_visible(); await pg.click('#btn-tutup-notif')
+        # --- mode karakter & pose ---
+        await pg.evaluate('bukaPanel()'); await pg.click('#btn-pengaturan'); await pg.evaluate("document.querySelectorAll('#settings-modal .baris-lipat').forEach(x=>x.classList.add('buka'))"); await pg.wait_for_timeout(400)
+        await pg.click('[data-mode-setelan="santri"]'); await pg.wait_for_timeout(500)
+        r['mode santri dari Pengaturan']=await pg.evaluate("document.documentElement.dataset.mode==='santri' && document.querySelector('[data-mode-setelan=santri]').getAttribute('aria-pressed')==='true'")
+        r['pose Pengaturan ikut mode']=await pg.evaluate("/santri-/.test(document.getElementById('pengaturan-maskot').src)")
+        r['gaya di kolom tulis ikut mode']=await pg.evaluate("document.getElementById('gaya-label').textContent==='Santri'")
+        await pg.click('[data-mode-setelan="skena"]'); await pg.wait_for_timeout(500)
+        r['mode skena kembali']=await pg.evaluate("document.documentElement.dataset.mode==='skena' && /skena-|interaksi-/.test(document.getElementById('pengaturan-maskot').src)")
+        await pg.click('[data-mode-setelan="auto"]'); await pg.click('#btn-tutup-pengaturan')
+        await pg.evaluate('bukaPanel()'); await pg.click('#btn-obrolan-baru'); await pg.fill('#chat-input','halo'); await pg.click('#btn-kirim'); await pg.wait_for_timeout(2500)
+        r['maskot header tidak macet di berpikir']=await pg.evaluate("document.querySelector('#header-mascot-slot .kepala').dataset.ekspresi!=='berpikir'")
+        r['header: kepala maskot 36px, tanpa avatar per-balasan']=await pg.evaluate("Math.round(document.querySelector('#header-mascot-slot .kepala').getBoundingClientRect().width)===36 && document.querySelectorAll('#chat-messages .kepala-stiker').length===0")
+        r['semua gambar maskot termuat']=await pg.evaluate("[...document.querySelectorAll('img[src*=maskot]')].every(i=>i.complete&&i.naturalWidth>0)")
+        r['popover Ingatan melayang (absolute)']=await pg.evaluate("getComputedStyle(document.getElementById('memori-popover')).position==='absolute'")
+        await pg.evaluate("setMascot('senang');setTimeout(()=>setMascot('berpikir'),80);setTimeout(()=>setMascot('diam'),160)"); await pg.wait_for_timeout(900)
+        await pg.click('#btn-dasbor'); await pg.wait_for_timeout(500)
+        await pg.evaluate("silangPose(document.getElementById('dasbor-mascot-slot'),'interaksi','dasbor-sapa','mascot-img')"); await pg.wait_for_timeout(200)
+        await pg.evaluate("silangPose(document.getElementById('dasbor-mascot-slot'),'interaksi','dasbor-seruput','mascot-img')"); await pg.wait_for_timeout(700)
+        r['slot Dasbor satu gambar setelah pudar silang']=await pg.evaluate("document.querySelectorAll('#dasbor-mascot-slot img').length===1")
+        # --- tampilan baru: panel kiri, lembar Dasbor, kolom tulis ---
+        await pg.click('#btn-tutup-dasbor'); await pg.wait_for_timeout(300)
+        n_pesan=await pg.locator('#chat-messages .balasan-lifi').count()
+        await pg.evaluate('tutupPanel()'); await pg.click('#btn-panel'); await pg.wait_for_timeout(600)
+        r['panel: chat ikut bergeser ke kanan']=await pg.evaluate("document.getElementById('lapis').getBoundingClientRect().left>=299 && document.getElementById('panel-kiri').getBoundingClientRect().left===0")
+        await pg.click('#tutup-panel'); await pg.wait_for_timeout(500)
+        r['panel: tutup kembali']=await pg.evaluate("document.getElementById('lapis').getBoundingClientRect().left===0 && document.getElementById('panel-kiri').inert")
+        await pg.click('#btn-dasbor'); await pg.wait_for_timeout(500)
+        r['dasbor: lembar di atas chat, chat tetap ada']=await pg.locator('#tab-dasbor').is_visible() and await pg.locator('#chat-messages .balasan-lifi').count()==n_pesan
+        await pg.click('#btn-tutup-dasbor'); await pg.wait_for_timeout(300)
+        r['dasbor: linimasa terisi']=await pg.locator('#linimasa-daftar li').count()>=1
+        r['dasbor: tombol tutup menutup']=not await pg.locator('#tab-dasbor').is_visible()
+        await pg.evaluate('bukaPanel()'); await pg.click('#btn-obrolan-baru'); await pg.wait_for_timeout(500)
+        teks=await pg.evaluate("document.getElementById('app').innerText")
+        r['layar awal bersih (tanpa angka uang, tanpa Dasbor)']=('Rp' not in teks.replace('Rp ••••','')) and not await pg.locator('#tab-dasbor').is_visible()
+        r['kolom kosong: Sesuaikan dan mikrofon tersedia']=await pg.locator('#btn-sesuaikan').is_visible() and await pg.locator('#btn-mikrofon').is_visible()
+        await pg.fill('#chat-input','tes'); await pg.wait_for_timeout(200)
+        r['kolom berisi: Sesuaikan dan kirim tersedia']=await pg.evaluate("document.getElementById('form-chat').classList.contains('berisi')") and await pg.locator('#btn-sesuaikan').is_visible()
+        await pg.click('#btn-sesuaikan')
+        g0=await pg.locator('#gaya-label').inner_text(); await pg.click('#btn-gaya'); g1=await pg.locator('#gaya-label').inner_text()
+        r['chip gaya berganti']=g0!=g1
+        await pg.click('#btn-gaya'); await pg.click('#btn-gaya')
+        await pg.click('#btn-tutup-sesuaikan')
+        await pg.fill('#chat-input','')
+        await pg.click('#btn-plus'); await pg.wait_for_timeout(200)
+        r['menu +: hanya Foto dan File']=await pg.locator('#menu-plus').is_visible() and await pg.locator('#menu-plus button').count()==2 and await pg.locator('#btn-foto').is_visible() and await pg.locator('#btn-dokumen').is_visible()
+        await pg.click('#btn-plus')
+        open('/tmp/uji.pdf','wb').write(b'%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF')
+        await pg.set_input_files('#input-dokumen','/tmp/uji.pdf'); await pg.wait_for_timeout(300)
+        r['dokumen: pratinjau nama file']=await pg.locator('#foto-pratinjau-teks').inner_text()=='uji.pdf'
+        await pg.click('#btn-kirim'); await pg.wait_for_timeout(2000)
+        r['dokumen: dibaca AI']=await pg.locator('#chat-messages', has_text='Dokumen PDF terbaca').count()==1
+        for k,v in r.items(): print('OK ' if v else 'GAGAL',k)
+        print('errors',errs); await b.close()
+asyncio.run(main())

@@ -1,0 +1,13 @@
+{
+ "_catatan": "DATA CONTOH PALSU untuk showcase. Di instalasi asli, file ini ditulis otomatis oleh scripts/lifi_kejadian.py.",
+ "mode": "jogja",
+ "lokasi": {"tempat": "Kampus", "arah": "tiba", "waktu": "2026-01-05T08:10+07:00"},
+ "lokasi_riwayat": [
+  {"tempat": "Pesantren", "arah": "pergi", "waktu": "2026-01-05T07:40+07:00"},
+  {"tempat": "Kampus", "arah": "tiba", "waktu": "2026-01-05T08:10+07:00"}
+ ],
+ "posisi": {"lat": -7.7829, "lon": 110.3671, "waktu": "2026-01-05T08:10+07:00"},
+ "iphone": {"tanggal": "2026-01-05", "langkah": 4210},
+ "terkirim": {"slot-202601050800": "2026-01-05T08:00:12+07:00"},
+ "kuliah": {}
+}

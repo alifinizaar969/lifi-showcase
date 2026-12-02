@@ -1,0 +1,38 @@
+# Rahasia & environment
+.env
+.env.*
+!.env.example
+.dev.vars
+.dev.vars.*
+**/.dev.vars
+**/.dev.vars.*
+!**/.dev.vars.contoh
+!**/.dev.vars.uji.contoh
+secrets.json
+rahasia.json
+*.secret
+*.pem
+*.key
+
+# Wrangler / Cloudflare (state lokal, D1 lokal, secret)
+.wrangler/
+**/.wrangler/
+
+# Dependensi & cache
+node_modules/
+__pycache__/
+*.pyc
+
+# Data lokal
+*.sqlite
+*.sqlite3
+*.db
+*.log
+memori/*.local.json
+pwa/uji/hasil/
+pratinjau*.png
+
+# OS / editor
+.DS_Store
+.vscode/
+.idea/

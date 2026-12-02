@@ -1,0 +1,40 @@
+# Li-Fi PWA — Cloudflare Worker (API) + aset statis (tampilan) + D1 (riwayat obrolan)
+name = "lifi-pwa"
+main = "src/index.js"
+compatibility_date = "2026-10-01"
+workers_dev = true
+
+# Log Worker tersimpan dan bisa dilihat di Cloudflare → Workers & Pages → lifi-pwa → Observability
+[observability]
+enabled = true
+
+[assets]
+directory = "./public"
+binding = "ASSETS"
+not_found_handling = "single-page-application"
+run_worker_first = ["/api/*"]
+
+# Cron tiap menit: kirim pengingat pribadi yang jatuh tempo
+[triggers]
+crons = ["* * * * *"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "lifi-db"
+# Diisi otomatis oleh GitHub Actions dari secret CLOUDFLARE_D1_ID. Jangan diubah manual.
+database_id = "__D1_ID__"
+migrations_dir = "migrations"
+
+[vars]
+# Mode privasi data yang dikirim ke AI:
+#   "ketat"     = nominal uang, nama tagihan, dan bagian Identitas di Profil Saya disembunyikan
+#   "identitas" = angka keuangan dikirim; bagian Identitas tetap disembunyikan
+#   "off"       = semua dikirim
+PRIVASI = "off"
+# Model Claude (dipakai kalau secret ANTHROPIC_API_KEY ada). Kosongkan untuk bawaan claude-haiku-5-5.
+CLAUDE_MODEL = ""
+# Model cadangan tambahan (pisahkan dengan koma). Kosongkan untuk pakai urutan bawaan.
+GEMINI_MODEL = ""
+
+# Secret (diisi lewat GitHub Actions, bukan di sini):
+#   ANTHROPIC_API_KEY (otak utama), GEMINI_API_KEY (cadangan), NOTION_TOKEN, LIFI_SANDI, GEMINI_API_KEY_TEMAN (kunci Gemini akun lain, khusus chat teman), LIFI_SESI_RAHASIA

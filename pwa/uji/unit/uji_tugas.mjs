@@ -1,0 +1,18 @@
+import { rapikanData, jalankan } from '../../src/aksi.js';
+const log = [];
+globalThis.fetch = async (url, o) => { log.push(JSON.parse(o.body)); return new Response(JSON.stringify({ id: 'p1' }), { headers: { 'content-type': 'application/json' } }); };
+const env = { NOTION_TOKEN: 'x' };
+const gagal = [];
+const a = await rapikanData(env, 'tambah_tugas', { nama: 'Setoran hafalan', kategori: 'Pondok', deadline: '2026-11-20', matkul: 'Basis Data' });
+if (a.kategori !== 'Pondok' || a.matkul || a.jenis) gagal.push(['pondok', a]);
+const b = await rapikanData(env, 'tambah_tugas', { nama: 'Laporan', matkul: 'Basis Data', deadline: '2026-11-20' });
+if (b.kategori !== 'Kuliah' || b.matkul !== 'Basis Data' || b.jenis !== 'Individu') gagal.push(['kuliah tanpa kategori', b]);
+const c = await rapikanData(env, 'tambah_tugas', { nama: 'X', deadline: '2026-11-20' });
+if (c.kategori !== 'Lainnya') gagal.push(['lainnya', c]);
+await jalankan(env, 'tambah_tugas', a);
+const p = log.at(-1).properties;
+if (p.Kategori?.select?.name !== 'Pondok' || 'Mata Kuliah' in p || 'Jenis' in p) gagal.push(['tulis pondok', p]);
+await jalankan(env, 'tambah_tugas', b);
+const q = log.at(-1).properties;
+if (q['Mata Kuliah']?.select?.name !== 'Basis Data' || q.Kategori?.select?.name !== 'Kuliah') gagal.push(['tulis kuliah', q]);
+console.log(gagal.length ? JSON.stringify(gagal) : 'LULUS');

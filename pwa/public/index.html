@@ -1,0 +1,782 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Li-Fi</title>
+  <meta name="theme-color" content="#F4F1E8">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Li-Fi">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/ikon/apple-touch-icon.png?v=4">
+  <link rel="icon" type="image/png" href="/ikon/ikon-192.png?v=4">
+  <link rel="stylesheet" href="/app.css">
+  <script>
+    // Pasang tema sebelum halaman tampil supaya tidak berkedip
+    (function () {
+      try {
+        var t = localStorage.getItem('lifi_tema') || 'auto';
+        var gelap = t === 'gelap' || t === 'aspal' || (t === 'auto' && !matchMedia('(prefers-color-scheme: light)').matches);
+        if (gelap) document.documentElement.classList.add('gelap');
+        document.querySelector('meta[name="theme-color"]').setAttribute('content', gelap ? '#0C0C0C' : '#F4F1E8');
+      } catch (e) {}
+    })();
+  </script>
+</head>
+<body>
+  <div id="app" class="relative flex flex-col overflow-hidden" style="padding-top: env(safe-area-inset-top);">
+
+    <!-- ============ LAYAR KUNCI (kata sandi) ============ -->
+    <div id="lock-screen-overlay" role="dialog" aria-modal="true" aria-label="Layar kunci Li-Fi" class="absolute inset-0 z-40 flex flex-col justify-between p-6" style="background-color: var(--bg-main); padding-top: calc(env(safe-area-inset-top) + 1.5rem); padding-bottom: calc(env(safe-area-inset-bottom) + 1.5rem);">
+      
+
+      <div class="flex flex-col items-center text-center my-auto w-full max-w-sm mx-auto">
+        <div class="kunci-wordmark" role="img" aria-label="Li-Fi">Li-Fi</div>
+        <div class="kunci-gambar-wadah"><div id="lock-mascot-slot" class="kunci-gambar napas"></div></div>
+
+        <span class="chip-kunci">Asisten pribadi raka</span>
+        <h1 class="judul-kunci">Siapa nih<br><span>di luar?</span></h1>
+        <p id="lock-hint" class="text-sm mt-2" style="color: var(--text-muted);">Memeriksa sesi…</p>
+
+        <form id="form-masuk" class="mt-5 w-full space-y-3 hidden" autocomplete="on">
+          <input type="text" name="username" value="raka" autocomplete="username" class="hidden" aria-hidden="true" tabindex="-1">
+          <label for="input-sandi" class="label-sandi">Kata sandi</label>
+          <div class="kolom-sandi">
+            <div class="kunci-mengintip" aria-hidden="true"><img id="lock-mengintip" alt="" src="/maskot/skena-mengintip-v2.webp" data-pose-jenis="pose" data-pose-nama="mengintip-v2"></div>
+            <input id="input-sandi" type="password" autocomplete="current-password" required placeholder="Ketik kata sandi" class="input-sandi">
+            <button type="button" id="btn-mata" class="mata" aria-label="Tampilkan kata sandi"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button>
+          </div>
+          <button type="submit" id="btn-masuk" class="tombol-utama">Buka</button>
+          <p id="masuk-galat" role="alert" class="hidden galat-merah"></p>
+        </form>
+        <div id="masuk-passkey" class="hidden w-full space-y-3">
+          <button type="button" id="btn-passkey" class="tombol-utama flex items-center justify-center gap-2"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2M9 10v1.5M15 10v1.5M12 10v4h-1M9 16.5c1.8 1.4 4.2 1.4 6 0"/></svg>Pakai Face ID</button>
+          <p id="passkey-galat" role="alert" class="hidden galat-merah"></p>
+        </div>
+        <p class="kunci-catatan">Sesi tersimpan 30 hari di HP ini.</p>
+      </div>
+    </div>
+
+    <!-- ============ PANEL KIRI ============ -->
+    <aside id="panel-kiri" aria-label="Panel samping" class="panel-kiri" inert>
+      <nav class="menu-atas" aria-label="Menu">
+        <button type="button" id="btn-cari-panel" class="item-panel tanpa-ibu tanpa-pasangan tanpa-ibu-pasangan"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg><span>Cari</span></button>
+        <button type="button" id="btn-notif" class="item-panel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9a6 6 0 0 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9Z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg><span>Notifikasi</span><span id="notif-lencana" class="lencana-kuning hidden">0</span></button>
+      </nav>
+      <div class="bar-cari khusus-ibu">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg>
+        <label for="history-search-input" class="sr-only">Cari di riwayat</label>
+        <input id="history-search-input" type="text" autocomplete="off" placeholder="Cari obrolan…">
+        <button id="btn-clear-search" type="button" aria-label="Hapus kata pencarian" class="hidden bersih">✕</button>
+      </div>
+      <p class="label-panel khusus-ibu">Riwayat</p>
+      <div id="history-list-container" class="riwayat-panel no-scrollbar"></div>
+      <div class="kaki-panel">
+        <button type="button" id="btn-pengaturan" class="tombol-profil" aria-label="Profil dan pengaturan"><span id="profil-inisial">AN</span></button>
+        <button type="button" id="btn-obrolan-baru" class="tombol-sesi-baru"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>Sesi baru</span></button>
+      </div>
+    </aside>
+
+    <!-- ============ LAPIS UTAMA (ikut bergeser saat panel kiri dibuka) ============ -->
+    <div id="lapis" class="lapis">
+      <!-- ============ PITA PRATINJAU (pemilik melihat sebagai Ibu/teman) ============ -->
+      <div id="pita-pratinjau" class="pita-pratinjau hidden" role="status">
+        <span id="pita-teks">Pratinjau</span>
+        <button type="button" id="btn-kembali-pratinjau">Kembali ke akun saya</button>
+      </div>
+    <button id="tutup-panel" type="button" aria-label="Tutup panel" class="tutup-panel hidden"></button>
+    <header class="kepala-app z-20 shrink-0">
+      <div class="kepala-kabur" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+      <button id="btn-panel" type="button" aria-label="Buka panel samping" aria-expanded="false" aria-controls="panel-kiri" class="btn-kaca relative"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h16M4 16h10"/></svg><span id="titik-panel" class="titik-panel hidden" aria-hidden="true"></span></button>
+      <button type="button" id="btn-logo" class="logo-tengah" aria-label="Pilih halaman Li-Fi" aria-haspopup="dialog" aria-expanded="false"><span id="header-mascot-slot" class="logo-kepala" aria-hidden="true"></span><span class="logo-bungkus" aria-hidden="true"><span class="logo-teks">LI-FI</span></span><span id="halaman-label">Chat</span><span class="logo-panah" aria-hidden="true">⌄</span></button>
+      <button id="btn-perlu" type="button" aria-label="Ada yang perlu kamu konfirmasi" class="btn-kaca hidden khusus-pemilik"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v9"/><path d="M12 19h.01" stroke-width="3"/></svg></button>
+      <button id="btn-dasbor" type="button" aria-label="Buka Dasbor" aria-expanded="false" class="btn-kaca"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20v-8M12 20V4M19 20v-12"/></svg></button>
+    </header>
+
+    <div id="memori-popover" class="hidden absolute left-3 right-3 z-30 torn-paper p-4">
+      <div class="flex items-center justify-between gap-2">
+        <span class="font-stencil text-sm uppercase">Ingatan yang dipakai</span>
+        <button id="btn-tutup-popover" type="button" aria-label="Tutup" class="w-9 h-9 bg-black text-white font-bold rounded flex items-center justify-center">✕</button>
+      </div>
+      <ul id="memori-popover-daftar" class="mt-2 space-y-1.5 text-sm"></ul>
+      <button id="btn-popover-ke-memori" type="button" class="mt-2 py-2 text-xs font-bold underline">Buka tab Memori →</button>
+    </div>
+
+    <!-- ============ ISI ============ -->
+    <main class="flex-1 min-h-0 flex flex-col overflow-hidden">
+
+    <!-- ============ HALAMAN UTAMA RUMAH ============ -->
+    <section id="agent-modal" role="region" aria-label="Rumah Li-Fi" class="rumah-halaman hidden flex-1 min-h-0">
+      <div class="rumah-isi no-scrollbar" style="padding-bottom: calc(env(safe-area-inset-bottom) + 1rem);">
+        <div class="rumah-kepala-halaman"><h2>Rumah Li-Fi</h2><button id="btn-tutup-agent" type="button" aria-label="Kembali ke Chat">Chat ↗</button></div>
+        <div class="rumah-alat" aria-label="Kontrol Rumah Li-Fi">
+          <button id="rumah-tab-aktivitas" type="button" class="khusus-pemilik" aria-expanded="false" aria-controls="rumah-panel-aktivitas" data-rumah-tab="aktivitas">Aktivitas</button>
+          <button id="rumah-tab-pengaturan" type="button" class="khusus-pemilik" aria-expanded="false" aria-controls="rumah-panel-pengaturan" data-rumah-tab="pengaturan">Pengaturan</button>
+        </div>
+        <section id="rumah-panel-rumah" class="rumah-utama">
+          <div class="rumah-pengantar"><div><p class="rumah-kecil">TEMPAT PULANG</p><h3>Di rumah bersama Li-Fi.</h3></div><span id="rumah-waktu"></span></div>
+          <div id="rumah-panggung" class="rumah-panggung" data-no-tarik>
+            <div id="rumah-kanvas" aria-hidden="true"></div>
+            <img id="rumah-acuan" alt="Maskot Li-Fi 2D sebagai pembanding" loading="lazy">
+            <p id="rumah-muat" role="status">Menyiapkan rumah…</p>
+            <div id="rumah-titik" class="rumah-titik" aria-label="Tempat di rumah">
+              <button type="button" data-rumah-tempat="meja" aria-label="Meja kerja: tugas dan agenda"><span>Meja kerja</span></button>
+              <button type="button" data-rumah-tempat="uang" aria-label="Sudut keuangan"><span>Keuangan</span></button>
+              <button type="button" data-rumah-tempat="buku" aria-label="Rak buku: pelajaran dan ingatan"><span>Rak buku</span></button>
+              <button type="button" data-rumah-tempat="kebiasaan" aria-label="Area kebiasaan"><span>Kebiasaan</span></button>
+              <button type="button" data-rumah-tempat="sofa" aria-label="Sofa: ngobrol santai"><span>Sofa</span></button>
+              <button type="button" data-rumah-tempat="lifi" aria-label="Sapa Li-Fi"><span>Li-Fi ↗</span></button>
+            </div>
+            <div class="rumah-kamera" aria-label="Ukuran rumah"><button type="button" data-rumah-zoom="-1" aria-label="Perkecil rumah">−</button><button type="button" data-rumah-zoom="0" aria-label="Kembalikan tampilan rumah">⌂</button><button type="button" data-rumah-zoom="1" aria-label="Perbesar rumah">+</button></div>
+          </div>
+          <p class="rumah-petunjuk">Ketuk Li-Fi atau benda di rumah untuk berinteraksi.</p>
+          <p id="rumah-kehidupan" class="rumah-petunjuk">Ilustrasi · Menyapa Anda</p>
+          <div class="rumah-studi" aria-label="Pratinjau model karakter">
+            <p>Sudut karakter</p><div><button type="button" data-rumah-sudut="depan">Depan</button><button type="button" data-rumah-sudut="samping">Samping</button><button type="button" data-rumah-sudut="belakang">Belakang</button><button type="button" data-rumah-sudut="isometrik">Isometrik</button></div>
+            <p>Ekspresi</p><div><button type="button" data-rumah-ekspresi="santai">Santai</button><button type="button" data-rumah-ekspresi="senang">Senang</button><button type="button" data-rumah-ekspresi="penasaran">Penasaran</button><button type="button" data-rumah-ekspresi="fokus">Fokus</button><button type="button" data-rumah-ekspresi="mengantuk">Mengantuk</button><button type="button" data-rumah-ekspresi="tidur">Tidur</button></div>
+          </div>
+          <details class="rumah-jelajah"><summary>Jelajahi ruangan & benda</summary><div>
+            <button type="button" data-rumah-jelajah="kamar">Kamar tidur</button><button type="button" data-rumah-jelajah="poster">Poster album</button><button type="button" data-rumah-jelajah="papan">Papan aktivitas</button><button type="button" data-rumah-jelajah="kopi">Seduh V60</button><button type="button" data-rumah-jelajah="vinyl">Turntable</button><button type="button" data-rumah-jelajah="kaset">Kaset pita</button>
+          </div></details>
+          <div id="rumah-kartu" class="rumah-kartu" role="region" aria-labelledby="rumah-judul"><p class="rumah-kecil" id="rumah-kategori">LI-FI</p><h3 id="rumah-judul" tabindex="-1">Selamat datang di rumah.</h3><p id="rumah-isi">Pilih tempat untuk melihat aktivitas atau mengobrol.</p><div id="rumah-tindakan" class="rumah-tindakan"></div></div>
+          <div class="rumah-status"><p id="rumah-status" role="status">Memuat aktivitas terakhir…</p><button id="rumah-segar" type="button" class="khusus-pemilik">Segarkan</button></div>
+          <button id="rumah-perlu" type="button" class="tombol-kecil hidden khusus-pemilik">Ada yang perlu perhatian Anda</button>
+          <p class="rumah-catatan">Gerak Li-Fi adalah ilustrasi. Aktivitas kerja mengikuti catatan yang tersedia.</p>
+        </section>
+        <section id="rumah-panel-aktivitas" class="rumah-drawer" role="dialog" aria-modal="true" aria-labelledby="rumah-aktivitas-judul" hidden><div class="rumah-drawer-isi"><div class="rumah-drawer-kepala"><h3 id="rumah-aktivitas-judul">Aktivitas Li-Fi</h3><button type="button" data-rumah-tutup aria-label="Tutup Aktivitas">✕</button></div><div id="agent-info" class="space-y-3"></div></div></section>
+        <section id="rumah-panel-pengaturan" class="rumah-drawer" role="dialog" aria-modal="true" aria-labelledby="rumah-pengaturan-judul" hidden><div class="rumah-drawer-isi"><div class="rumah-drawer-kepala"><h3 id="rumah-pengaturan-judul">Pengaturan Li-Fi</h3><button type="button" data-rumah-tutup aria-label="Tutup Pengaturan Li-Fi">✕</button></div>
+        <div id="jadwal-lifi" class="space-y-4"></div>
+        <div class="usulan-box">
+          <h2 class="usulan-judul judul-ikon" style="font-size:22px"><svg class="ikon-garis" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="7"/><path d="M12 9v4l2.5 1.5M5 4 3 6M19 4l2 2"/></svg>Jam weker Li-Fi</h2>
+          <p class="text-xs">Bilang ke Li-Fi: "ingatkan aku tidur jam 2". Ubah jam lewat chat.</p>
+        </div>
+        <div>
+          <h3 class="judul-kalcer text-xl mb-2">Pengingat pribadi</h3>
+          <div id="pengingat-daftar" class="space-y-3"></div>
+        </div>
+        <div class="mb-6">
+          <h3 class="judul-kalcer text-xl mb-2 judul-ikon"><svg class="ikon-garis" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5Z"/></svg>Kalender Ibadah</h3>
+          <div class="kartu-kertas p-3.5 text-sm leading-snug">
+            Jadwal sholat, imsak, puasa sunnah, dan hari besar Islam berjalan dari kalender langganan iPhone (Kalender Ibadah). Diatur di luar Li-Fi, hanya info.
+          </div>
+        </div>
+        </div></section>
+      </div>
+    </section>
+
+      <!-- TAB 1: CHAT -->
+      <section id="tab-chat" class="flex-1 min-h-0 flex flex-col">
+        <div id="chat-messages" role="log" aria-live="polite" aria-label="Percakapan dengan Li-Fi" class="flex-1 overflow-y-auto px-3.5 py-4 space-y-4 no-scrollbar"></div>
+
+        <div id="kotak-ketik" class="px-3 pt-2 pb-3 z-20">
+          <button id="btn-turun" type="button" aria-label="Ke pesan terbawah"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12l7 7 7-7"/></svg></button>
+          <div id="quick-chips-container" class="flex flex-wrap justify-center gap-2 pb-3"></div>
+          <div id="foto-pratinjau" class="hidden mb-2 flex items-center gap-2 p-1.5 rounded-xl w-fit" style="background: var(--bg-card);">
+            <img id="foto-pratinjau-img" alt="Pratinjau gambar" class="h-14 w-14 object-cover rounded-lg">
+            <span id="foto-pratinjau-teks" class="text-xs truncate max-w-[12rem]" style="color: var(--text-muted);">Gambar siap dikirim</span>
+            <button id="btn-hapus-foto" type="button" aria-label="Hapus gambar" class="w-9 h-9 font-bold">✕</button>
+          </div>
+          <div id="foto-ingat" class="hidden mb-2 flex items-center gap-2 pl-3 rounded-full w-fit max-w-full" style="background: var(--bg-card);">
+            <span id="foto-ingat-teks" class="text-xs truncate"></span>
+            <button id="btn-lupakan-foto" type="button" aria-label="Lupakan foto" class="w-9 h-9 shrink-0 font-bold">✕</button>
+          </div>
+          <form id="form-chat" class="bar-ketik">
+            <input id="input-foto" type="file" accept="image/*" class="hidden" aria-hidden="true" tabindex="-1">
+            <input id="input-dokumen" type="file" accept="application/pdf" class="hidden" aria-hidden="true" tabindex="-1">
+            <button id="btn-plus" type="button" aria-label="Tambah lampiran" aria-haspopup="menu" aria-expanded="false" class="tombol-plus"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+            <label for="chat-input" class="sr-only">Pesan untuk Li-Fi</label>
+            <div class="kapsul-ketik">
+            <div class="teks-skala"><textarea id="chat-input" rows="1" maxlength="4000" placeholder="Tulis ke Li-Fi…"></textarea></div>
+            <button id="btn-sesuaikan" type="button" aria-label="Sesuaikan obrolan" aria-haspopup="dialog" class="sesuaikan-ketik"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h2m4 0h12M3 12h8m4 0h6M3 18h13m4 0h1"/><circle cx="7" cy="6" r="2"/><circle cx="13" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg></button>
+            <div id="dikte-indikator" class="dikte-indikator" hidden><span class="batang-suara" aria-hidden="true"><i></i><i></i><i></i></span><span>Mendengarkan…</span><button id="btn-batal-dikte" type="button">Batal</button></div>
+            <button id="btn-kirim" type="submit" aria-label="Kirim" class="tombol-gas"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
+            </div>
+            <button id="btn-mikrofon" type="button" aria-label="Mulai dikte" class="mikrofon-ketik"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="2" width="8" height="13" rx="4"/><path d="M5 9v3a7 7 0 0 0 14 0V9M12 19v3M8 22h8"/></svg><span class="henti-dikte" aria-hidden="true"></span></button>
+            <span id="dikte-status" class="sr-only" role="status" aria-live="polite"></span>
+            <div id="menu-plus" role="menu" aria-label="Lampiran" class="hidden menu-plus">
+              <button id="btn-foto" type="button" role="menuitem"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4Z"/><path d="m4 16 5-5 4 4 3-3 4 4"/><circle cx="9" cy="9" r="1.5"/></svg>Foto</button>
+              <button id="btn-dokumen" type="button" role="menuitem"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h7l5 5v13H7Z"/><path d="M14 3v5h5M10 13h6M10 17h6"/></svg>File (PDF)</button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+    </main>
+
+      <!-- TAB 4: DASBOR (termasuk pengingat) -->
+      <section id="tab-dasbor" role="dialog" aria-label="Dasbor" class="hidden lembar flex flex-col p-4 pt-0 gap-4 overflow-y-auto no-scrollbar [&>*]:shrink-0">
+        <div id="lembar-pegangan" class="lembar-pegangan"><span aria-hidden="true"></span><button id="btn-tutup-dasbor" type="button" aria-label="Tutup Dasbor" class="ikon-btn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+
+        <!-- SAPAAN -->
+        <div class="dsb-sapa">
+          <div class="stiker-dasbor"><div id="dasbor-mascot-slot" class="w-full h-full"></div></div>
+          <div class="bungkus-bayangan bungkus-sapa"><div class="kartu-sobek">
+            <h3 id="dasbor-salam">Halo, raka.</h3>
+            <p id="dasbor-ucapan">Lagi ngambil data dari Notion…</p>
+          </div></div>
+          <p id="dasbor-tanggal" class="hidden"></p><p id="struk-tanggal" class="hidden"></p>
+        </div>
+
+        <!-- AJAKAN NONGKRONG (hanya pemilik; tampil bila ada ajakan) -->
+        <section id="dasbor-ajakan" class="khusus-pemilik teman-kotak hidden"><small>Ajakan nongkrong</small><div id="dsb-ajakan-isi"></div></section>
+
+        <!-- KABAR UNTUK IBU (hanya akun Ibu; data dari /api/ibu) -->
+        <div id="dasbor-ibu" class="khusus-ibu kartu-ibu"><div class="ibu-isi"><p>Memuat…</p></div></div>
+
+        <!-- DASBOR TEMAN (hanya akun teman; data dari /api/jadwal-saya) -->
+        <div id="dasbor-teman" class="khusus-teman kartu-ibu">
+          <section class="teman-kotak"><small>Hari ini</small><div id="dsb-teman-hari"></div></section>
+          <section class="teman-kotak"><small>Mendatang</small><div id="dsb-teman-nanti"></div></section>
+          <section class="teman-kotak"><small>Ajakan nongkrong</small><div id="dsb-teman-ajakan"></div></section>
+          <div class="aksi-dsb-teman"><button type="button" id="btn-dsb-atur" class="tombol-utama">Atur jadwal</button><button type="button" id="btn-dsb-ajak" class="tombol-garis">🤝 Ajak Raka</button></div>
+        </div>
+
+        <!-- DASBOR PASANGAN (hanya akun pasangan; data dari /api/pasangan, uang terkunci) -->
+        <div id="dasbor-pasangan" class="khusus-pasangan kartu-ibu"><div class="ibu-isi"><p>Memuat…</p></div></div>
+
+        <!-- DASBOR IBU PASANGAN (hanya akun Ibu Pasangan; data dari /api/ibu-pasangan, uang terkunci) -->
+        <div id="dasbor-ibu-pasangan" class="khusus-ibu-pasangan kartu-ibu"><div class="ibu-isi"><p>Memuat…</p></div></div>
+
+        <!-- LINIMASA HARI INI -->
+        <section id="linimasa" class="kartu-sobek linimasa" aria-label="Hari ini">
+          <h3 class="linimasa-judul">Hari ini</h3>
+          <button id="btn-segarkan-dasbor" type="button" aria-label="Segarkan data dasbor" class="label-segarkan"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.6-5.9M20 4v5h-5"/></svg><span>Segarkan</span></button>
+          <ol id="linimasa-daftar" class="linimasa-daftar"></ol>
+          <button id="btn-semua-sholat" type="button" class="lm-semua" aria-expanded="false">Semua waktu sholat</button>
+        </section>
+
+        <!-- UANG -->
+        <div class="grup-uang">
+        <!-- SALDO: angka hanya diambil dari server saat diketuk -->
+        <div id="kartu-saldo" class="baris-uang" style="flex-wrap:wrap">
+          <span class="ikon-dsb" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7.5A2.5 2.5 0 0 1 6.5 5H18v3"/><path d="M4 7.5V17a2 2 0 0 0 2 2h13a1 1 0 0 0 1-1V9a1 1 0 0 0-1-1H6.5A2.5 2.5 0 0 1 4 7.5Z"/><path d="M16 13.5h.01"/></svg></span>
+          <div class="isi-uang">
+            <div class="baris-label"><span class="label-stabilo">Saldo</span><span id="saldo-total" class="angka-dsb">Rp ••••</span></div>
+          </div>
+          <button type="button" data-rahasia="saldo" aria-label="Tampilkan saldo" class="btn-rahasia btn-lihat">Lihat</button>
+          <ul id="saldo-akun" class="hidden space-y-1 text-sm" style="flex-basis:100%"></ul>
+          <p id="saldo-galat" class="hidden text-xs" style="color: var(--merah); flex-basis:100%"></p>
+        </div>
+
+        <!-- STRUK HARI INI -->
+        <div>
+          <div class="bungkus-bayangan"><div class="baris-uang sobek">
+            <span class="ikon-dsb" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3Z"/><path d="M9 8h6M9 12h6"/></svg></span>
+            <div class="isi-uang">
+              <span class="label-garis">Struk hari ini</span>
+              <div id="angka-terpakai" class="angka-dsb">Rp ••••</div>
+            </div>
+            <button type="button" data-rahasia="struk" aria-label="Tampilkan angka pengeluaran" class="btn-rahasia btn-lihat">Lihat</button>
+          </div></div>
+          <div id="struk-tameng" class="hidden"></div>
+          <div id="struk-rincian" class="hidden bungkus-bayangan mt-2"><div class="rincian-struk kartu-sobek space-y-4">
+            <div class="grid grid-cols-3 gap-2 text-center">
+              <div><div class="struk-kunci">Terpakai</div><div class="font-extrabold text-base mt-0.5" id="angka-terpakai-2">Rp ••••</div></div>
+              <div><div class="struk-kunci">Batas harian</div><div id="angka-batas" class="font-extrabold text-base mt-0.5">Rp ••••</div></div>
+              <div><div class="struk-kunci">Sisa</div><div id="angka-sisa" class="font-extrabold text-base mt-0.5">Rp ••••</div></div>
+            </div>
+            <div>
+              <div class="struk-kunci mb-1.5">Hari ini per kategori</div>
+              <div id="rincian-hari" class="space-y-1.5 text-xs"></div>
+            </div>
+            <div>
+              <div class="flex items-center justify-between text-xs mb-2">
+                <span class="struk-kunci">7 hari terakhir</span>
+                <span id="grafik-label-batas" class="font-bold" style="color: var(--merah);"></span>
+              </div>
+              <div id="grafik-7hari" class="relative h-28 flex items-end justify-between gap-1.5 pt-4 px-1" style="border-bottom:2px solid #0E0E0E"></div>
+            </div>
+            <div>
+              <div class="struk-kunci mb-1.5">Anggaran bulanan</div>
+              <div id="rincian-bulan" class="space-y-1.5 text-xs"></div>
+            </div>
+          </div></div>
+        </div>
+
+        </div>
+
+        <!-- STREAK KEBIASAAN -->
+        <section id="kartu-streak" class="hidden kartu-kertas kartu-streak khusus-pemilik" aria-label="Streak">
+          <p class="perlu-judul">Streak</p>
+          <ul id="streak-daftar"></ul>
+        </section>
+
+        <!-- KULIAH & TUGAS -->
+        <div class="grid-dua">
+          <button type="button" id="kartu-kuliah" class="kartu-mini" aria-expanded="false" aria-controls="kuliah-wadah">
+            <span class="ikon-dsb" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg></span>
+            <div class="min-w-0">
+              <span class="label-stabilo">Kuliah</span>
+              <div id="kuliah-label" class="nilai">…</div>
+            </div>
+          </button>
+          <button type="button" id="kartu-tugas" class="kartu-mini" aria-expanded="false" aria-controls="tugas-daftar-wadah">
+            <span class="ikon-dsb" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="m9 11 2 2 4-4M9 17h6"/></svg></span>
+            <div class="min-w-0">
+              <span class="label-stabilo">Tugas</span>
+              <div id="tugas-label" class="nilai">…</div>
+            </div>
+          </button>
+        </div>
+        <div id="kuliah-wadah" class="hidden bungkus-bayangan"><div class="kartu-sobek" style="padding:10px 14px"><span id="kuliah-sub" class="hidden"></span><div id="kuliah-isi"></div></div></div>
+        <div id="tugas-daftar-wadah" class="hidden bungkus-bayangan"><div class="kartu-sobek" style="padding:10px 14px"><ul id="tugas-daftar" class="space-y-2 text-sm"></ul></div></div>
+
+        <button type="button" id="btn-dasbor-agent" class="baris-notion khusus-pemilik">
+          <span class="ikon-dsb" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="8" width="14" height="11" rx="3"/><path d="M12 4v4M9 13h.01M15 13h.01M10 16.5h4"/></svg></span>
+          <span>Rumah Li-Fi <small id="agent-ringkas-teks"></small></span>
+          <span class="panah" aria-hidden="true"><svg viewBox="0 0 34 24"><path d="M3 12h27M21 3l9 9-9 9"/></svg></span>
+        </button>
+
+        <!-- TAGIHAN MEPET: tiket konser (ketuk untuk menampilkan jumlah) -->
+        <div id="kartu-tagihan" class="tiket" role="button" tabindex="0" aria-label="Tagihan mepet. Ketuk untuk menampilkan jumlah" data-ketuk-rahasia="tagihan">
+          <span class="ikon-dsb" id="tagihan-ikon" aria-hidden="true"></span>
+          <div class="tiket-isi">
+            <div class="tiket-atas"><h3 class="tiket-judul">Tagihan mepet</h3><span id="tagihan-cap"></span></div>
+            <p id="tagihan-sub" class="hidden"></p>
+            <ul id="tagihan-daftar"></ul>
+            <div id="tagihan-total" class="hidden tiket-baris"><span class="font-extrabold">Total</span><span id="tagihan-total-angka" class="angka-dsb">Rp ••••</span></div>
+          </div>
+        </div>
+
+        <p id="dasbor-catatan" class="hidden text-xs text-center" style="color: var(--text-muted);"></p>
+
+        <a href="https://www.notion.so" target="_blank" rel="noopener" class="baris-notion">
+          <span class="ikon-dsb" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg></span>
+          <span>Buka Notion</span>
+          <span class="panah" aria-hidden="true"><svg viewBox="0 0 34 24"><path d="M3 12h27M21 3l9 9-9 9"/></svg></span>
+        </a>
+      </section>
+    </div>
+
+    <!-- ============ KONFIRMASI (kartu kertas) ============ -->
+    <div id="modal-konfirmasi" role="alertdialog" aria-modal="true" aria-labelledby="konf-judul" class="hidden absolute inset-0 z-50 flex items-center justify-center p-6" style="background: rgba(0,0,0,.55);">
+      <div class="kartu-kertas w-full max-w-xs p-5 text-center">
+        <h3 id="konf-judul" class="judul-kalcer text-2xl"></h3>
+        <p id="konf-isi" class="text-sm mt-2" style="color: var(--text-muted);"></p>
+        <input id="konf-input" type="text" maxlength="80" autocomplete="off" class="hidden w-full mt-3 text-center" aria-label="Nama obrolan">
+        <div class="grid grid-cols-2 gap-3 mt-4">
+          <button type="button" id="konf-batal" class="btn-struk btn-ubah">Batal</button>
+          <button type="button" id="konf-ya" class="btn-struk btn-ya-merah">Hapus</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============ EDITOR SKILL ============ -->
+    <!-- ============ MEMORI (lembar di atas panel) ============ -->
+    <div id="memori-modal" role="dialog" aria-modal="true" aria-label="Memori" class="modal-lembar hidden absolute inset-0 z-40 bg-black/70 flex flex-col justify-end">
+      <div class="sheet-bawah w-full h-[88%] flex flex-col" style="padding-bottom: env(safe-area-inset-bottom);">
+      <section id="tab-memori" class="flex-1 min-h-0 flex flex-col p-4 gap-4 overflow-y-auto no-scrollbar [&>*]:shrink-0">
+        <div class="flex items-center justify-between"><h2 class="judul-halaman">Memori</h2><button id="btn-tutup-memori" type="button" aria-label="Tutup Memori" class="ikon-btn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+        <div role="tablist" aria-label="Bagian memori" class="seg">
+          <button type="button" role="tab" id="sub-ingatan" data-sub="ingatan" class="sub-memori">Ingatan</button>
+          <button type="button" role="tab" id="sub-skill" data-sub="skill" class="sub-memori">Skill</button>
+        </div>
+
+        <div id="panel-ingatan" class="hidden flex flex-col gap-3 [&>*]:shrink-0">
+          <div class="kotak-info"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5M12 8v.2"/></svg><p>Ingatan adalah konteks yang Li-Fi simpan tentang kamu, seperti kebiasaan, preferensi, dan hal personal. <span id="memori-jumlah-aktif">0</span> tersimpan. Disematkan selalu dibawa, sisanya maks 30 yang relevan. Profil dibaca dari Notion: <a href="https://www.notion.so" target="_blank" rel="noopener" class="underline font-bold">edit di Notion ↗</a></p></div>
+
+          <div id="memori-antrean" class="hidden usulan-box">
+            <div class="usulan-judul"><span class="percik">✦</span>Usulan ingatan</div>
+            <div id="memori-antrean-daftar" class="flex flex-col gap-3"></div>
+          </div>
+
+          <div id="memori-kategori" class="flex items-center gap-2 overflow-x-auto no-scrollbar py-0.5"></div>
+
+          <div id="memori-daftar" class="flex flex-col gap-3"></div>
+
+          <div id="ringkasan-bagian" class="hidden flex flex-col gap-3">
+            <h3 class="judul-kalcer text-xl">Ringkasan obrolan</h3>
+            <p class="text-xs" style="color: var(--text-muted);">Dibuat otomatis untuk obrolan yang panjang, supaya Li-Fi tetap ingat bagian awalnya.</p>
+            <div id="ringkasan-daftar" class="flex flex-col gap-3"></div>
+          </div>
+
+          <form id="form-memori-baru" class="hidden kartu-kertas p-4 flex flex-col gap-2">
+            <h3 class="judul-kalcer text-xl">Ingatan baru</h3>
+            <label for="memori-baru-kategori" class="struk-kunci">Kategori</label>
+            <select id="memori-baru-kategori" class="isi-struk"></select>
+            <label for="memori-baru-isi" class="struk-kunci">Isi ingatan</label>
+            <textarea id="memori-baru-isi" rows="2" maxlength="500" required placeholder="mis. Pasanganku namanya …, suka …" class="isi-struk"></textarea>
+            <div class="grid grid-cols-2 gap-2 mt-1">
+              <button type="submit" class="btn-struk btn-betul">Simpan</button>
+              <button type="button" id="btn-batal-memori" class="btn-struk btn-ubah">Batal</button>
+            </div>
+          </form>
+
+          <div class="grid grid-cols-2 gap-2 pb-6">
+            <button id="btn-tambah-memori" type="button" class="btn-struk btn-betul inline-flex items-center justify-center gap-1.5 ikon-btn-teks"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Tambah manual</button>
+            <button id="btn-ekspor-memori" type="button" class="btn-struk btn-ubah inline-flex items-center justify-center gap-1.5 ikon-btn-teks"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7.5 11 12 15.5 16.5 11M5 20h14"/></svg>Ekspor JSON</button>
+          </div>
+        </div>
+
+        <div id="panel-skill" class="hidden flex flex-col gap-3 [&>*]:shrink-0">
+          <div class="flex items-center justify-between gap-2">
+            <h3 class="judul-kalcer text-2xl">Jurus Li-Fi</h3>
+            <span class="pil-kuning"><span id="skill-jumlah-aktif">0</span> skill aktif</span>
+          </div>
+          <p class="text-xs" style="color: var(--text-muted);">Li-Fi memilih sendiri skill yang cocok dari pemicunya. Isi lengkap hanya dimuat saat dipakai. Total <span id="skill-jumlah">0</span> skill.</p>
+          <div id="skill-daftar" class="flex flex-col gap-4"></div>
+          <button id="btn-tambah-skill" type="button" class="btn-struk btn-betul inline-flex items-center justify-center gap-1.5 ikon-btn-teks mb-6"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Tambah skill</button>
+        </div>
+      </section>
+
+
+      </div>
+    </div>
+
+
+    <!-- ============ PERLU KAMU (dibuka dari ikon ! di halaman awal) ============ -->
+    <div id="perlu-modal" role="dialog" aria-modal="true" aria-label="Perlu kamu" class="modal-lembar hidden absolute inset-0 z-40 bg-black/70 flex flex-col justify-end">
+      <div class="sheet-bawah w-full max-h-[88%] p-4 overflow-y-auto no-scrollbar flex flex-col gap-3" style="padding-bottom: calc(env(safe-area-inset-bottom) + 1rem);">
+        <div class="flex items-center justify-between"><h2 class="judul-halaman">Perlu kamu</h2><button id="btn-tutup-perlu" type="button" aria-label="Tutup" class="ikon-btn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+        <p class="text-sm" style="color:var(--text-muted)">Usulan Li-Fi yang butuh ✅ darimu.</p>
+        <ul id="perlu-daftar" class="kartu-kertas kartu-perlu"></ul>
+      </div>
+    </div>
+
+    <!-- ============ SEMUA OBROLAN ============ -->
+    <div id="semua-modal" role="dialog" aria-modal="true" aria-label="Semua obrolan" class="modal-lembar hidden absolute inset-0 z-40 bg-black/70 flex flex-col justify-end">
+      <div class="sheet-bawah w-full h-[92%] flex flex-col" style="padding-bottom: env(safe-area-inset-bottom);">
+        <div class="flex items-center justify-between px-4 pb-2 shrink-0"><h2 class="judul-halaman">Semua obrolan</h2><button id="btn-tutup-semua" type="button" aria-label="Tutup" class="ikon-btn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+        <div class="px-4 shrink-0"><div class="bar-cari"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg><label for="semua-cari" class="sr-only">Cari obrolan</label><input id="semua-cari" type="text" autocomplete="off" placeholder="Cari obrolan…"></div></div>
+        <div id="semua-filter" class="filter-folder no-scrollbar shrink-0" role="tablist" aria-label="Saring folder"></div>
+        <div id="semua-daftar" class="riwayat-panel flex-1 min-h-0 overflow-y-auto no-scrollbar px-4 pb-4"></div>
+      </div>
+    </div>
+
+    <!-- ============ ATUR FOLDER ============ -->
+    <div id="atur-folder-modal" role="dialog" aria-modal="true" aria-label="Atur folder" class="modal-lembar hidden absolute inset-0 z-40 bg-black/70 flex flex-col justify-end">
+      <div class="sheet-bawah w-full max-h-[88%] p-4 overflow-y-auto no-scrollbar flex flex-col gap-3" style="padding-bottom: calc(env(safe-area-inset-bottom) + 1rem);">
+        <div class="flex items-center justify-between"><h2 class="judul-halaman">Atur folder</h2><button id="btn-tutup-atur" type="button" aria-label="Selesai" class="ikon-btn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+        <p class="text-sm" style="color:var(--text-muted)">Seret ≡ untuk mengubah urutan. Ketuk ikon atau nama untuk mengganti.</p>
+        <ul id="atur-folder-daftar" class="kartu-kertas daftar-atur"></ul>
+        <button type="button" id="btn-atur-tambah" class="tombol-utama">+ Folder baru</button>
+      </div>
+    </div>
+
+    <!-- ============ PINDAH KE FOLDER ============ -->
+    <div id="pindah-modal" role="dialog" aria-modal="true" aria-label="Pindah ke folder" class="modal-lembar hidden absolute inset-0 z-50 bg-black/70 flex flex-col justify-end">
+      <div class="sheet-bawah w-full max-h-[80%] p-4 overflow-y-auto no-scrollbar flex flex-col gap-3" style="padding-bottom: calc(env(safe-area-inset-bottom) + 1rem);">
+        <div class="flex items-center justify-between"><h2 class="judul-halaman">Pindah ke folder</h2><button id="btn-tutup-pindah" type="button" aria-label="Batal" class="ikon-btn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+        <ul id="pindah-daftar" class="kartu-kertas daftar-atur"></ul>
+      </div>
+    </div>
+
+    <!-- ============ MENU AKSI (tekan lama di panel) ============ -->
+    <div id="aksi-modal" role="dialog" aria-modal="true" aria-labelledby="aksi-judul" class="modal-lembar hidden absolute inset-0 z-50 bg-black/70 flex flex-col justify-end">
+      <div class="sheet-bawah w-full p-4 flex flex-col gap-3" style="padding-bottom: calc(env(safe-area-inset-bottom) + 1rem);">
+        <div class="flex items-center justify-between gap-3"><p id="aksi-judul" class="judul-aksi"></p><button id="btn-tutup-aksi" type="button" aria-label="Batal" class="ikon-btn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+        <ul id="aksi-daftar" class="kartu-kertas daftar-atur"></ul>
+      </div>
+    </div>
+
+    <div id="skill-modal" role="dialog" aria-modal="true" aria-labelledby="skill-modal-judul" class="modal-lembar hidden absolute inset-0 z-40 bg-black/80 flex flex-col justify-end">
+      <form id="form-skill" class="w-full max-h-[94%] flex flex-col street-texture border-t-4 border-lakban" style="padding-bottom: env(safe-area-inset-bottom);">
+        <div class="flex items-center justify-between gap-2 p-4 pb-3 shrink-0">
+          <div class="min-w-0">
+            <span id="skill-modal-label" class="bg-lakban text-black font-stencil text-xs px-2 py-0.5 uppercase">EDIT SKILL</span>
+            <h2 id="skill-modal-judul" class="font-stencil text-xl tracking-wide uppercase mt-1 truncate" style="color: var(--text-main);">Skill</h2>
+          </div>
+          <button id="btn-tutup-skill" type="button" class="shrink-0 px-3 py-2 bg-semprot text-white font-stencil text-sm uppercase border-2 border-black brutal-shadow">TUTUP ✕</button>
+        </div>
+        <div class="flex-1 min-h-0 overflow-y-auto no-scrollbar px-4 pb-3 space-y-2.5 text-black">
+          <div id="skill-baris-slug">
+            <label for="skill-slug" class="block font-stencil text-xs uppercase mb-1" style="color: var(--text-main);">Slug (nama pendek, tidak bisa diubah)</label>
+            <input id="skill-slug" type="text" maxlength="48" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="mis. review-tugas" class="w-full p-2.5 border-2 border-black bg-white text-black font-bold">
+          </div>
+          <label for="skill-nama" class="block font-stencil text-xs uppercase" style="color: var(--text-main);">Nama</label>
+          <input id="skill-nama" type="text" maxlength="80" required class="w-full p-2.5 border-2 border-black bg-white text-black font-bold">
+          <label for="skill-kategori" class="block font-stencil text-xs uppercase" style="color: var(--text-main);">Kategori</label>
+          <select id="skill-kategori" class="w-full p-2.5 border-2 border-black bg-white text-black font-bold"></select>
+          <label for="skill-pemicu" class="block font-stencil text-xs uppercase" style="color: var(--text-main);">Pemicu (kapan Li-Fi otomatis memakai ini)</label>
+          <textarea id="skill-pemicu" rows="3" maxlength="400" required class="w-full p-2.5 border-2 border-black bg-white text-black text-sm font-medium"></textarea>
+          <label for="skill-prosedur" class="block font-stencil text-xs uppercase" style="color: var(--text-main);">Prosedur (isi instruksi skill)</label>
+          <textarea id="skill-prosedur" rows="10" maxlength="8000" required class="w-full p-2.5 border-2 border-black bg-white text-black text-sm font-medium font-receipt leading-snug"></textarea>
+          <p id="skill-catatan" class="text-xs" style="color: var(--text-muted);"></p>
+        </div>
+        <div class="flex gap-2 p-4 pt-3 border-t-2 border-dashed shrink-0" style="border-color: var(--border-heavy);">
+          <button type="submit" id="btn-simpan-skill" class="flex-1 py-2.5 bg-lakban text-black font-stencil text-base uppercase border-2 border-black brutal-shadow">Simpan</button>
+          <button type="button" id="btn-reset-skill" class="hidden px-3 py-2.5 bg-[#EAE6DF] text-black font-stencil text-sm uppercase border-2 border-black">↺ Reset bawaan</button>
+          <button type="button" id="btn-hapus-skill" class="hidden px-3 py-2.5 bg-semprot text-white font-stencil text-sm uppercase border-2 border-black">Hapus</button>
+        </div>
+      </form>
+    </div>
+
+    <!-- ============ KOTAK NOTIFIKASI ============ -->
+    <div id="notif-modal" role="dialog" aria-modal="true" aria-label="Kotak notifikasi" class="modal-lembar hidden absolute inset-0 z-40 bg-black/70 flex flex-col justify-end">
+      <div class="sheet-bawah w-full max-h-[88%] flex flex-col" style="padding-bottom: env(safe-area-inset-bottom);">
+        <div class="flex items-center justify-between p-4 pb-3 shrink-0">
+          <div>
+            <p class="label-kecil">Notifikasi</p>
+            <h2 class="judul-halaman" style="font-size:30px">Kabar dari Li-Fi</h2>
+          </div>
+          <button id="btn-tutup-notif" type="button" aria-label="Tutup" class="ikon-btn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+        </div>
+        <div id="notif-ajakan" class="hidden mx-4 mb-3 p-3 kotak-putus text-sm shrink-0">
+          Notifikasi belum aktif di HP ini. <button id="btn-notif-ke-pengaturan" type="button" class="font-bold underline">Aktifkan di Pengaturan →</button>
+        </div>
+        <ul id="notif-daftar" class="flex-1 min-h-0 overflow-y-auto no-scrollbar px-4 pb-4 space-y-3"></ul>
+      </div>
+    </div>
+
+    <!-- ============ AKUN TEMAN (khusus pemilik) ============ -->
+    <div id="teman-modal" role="dialog" aria-modal="true" aria-label="Akun teman" class="modal-lembar hidden absolute inset-0 z-40 bg-black/70 flex flex-col justify-end">
+      <div class="sheet-bawah w-full max-h-[88%] p-4 overflow-y-auto no-scrollbar flex flex-col gap-3" style="padding-bottom: calc(env(safe-area-inset-bottom) + 1rem);">
+        <div class="flex items-center justify-between"><h2 class="judul-halaman">Akun teman</h2><button id="btn-tutup-teman" type="button" aria-label="Tutup" class="ikon-btn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+        <p class="text-sm" style="color:var(--text-muted)">Teman chat dengan Li-Fi memakai AI gratis (Gemini), tanpa akses ke datamu. Sandi dibuat olehmu dan disimpan sebagai hash di server.</p>
+        <p id="teman-peringatan" class="catatan-teman hidden">Kunci AI untuk teman belum dipasang di server (GEMINI_API_KEY_TEMAN). Akun tetap bisa dibuat, tapi chat teman belum jalan.</p>
+        <ul id="teman-daftar" class="kartu-kertas daftar-atur"></ul>
+        <button type="button" id="btn-teman-tambah" class="tombol-utama">+ Akun teman</button>
+      </div>
+    </div>
+
+    <!-- ============ AKUN PASANGAN (khusus pemilik) ============ -->
+    <div id="pasangan-modal" role="dialog" aria-modal="true" aria-label="Akun pasangan" class="modal-lembar hidden absolute inset-0 z-40 bg-black/70 flex flex-col justify-end">
+      <div class="sheet-bawah w-full max-h-[88%] p-4 overflow-y-auto no-scrollbar flex flex-col gap-3" style="padding-bottom: calc(env(safe-area-inset-bottom) + 1rem);">
+        <div class="flex items-center justify-between"><h2 class="judul-halaman">Akun pasangan</h2><button id="btn-tutup-pasangan" type="button" aria-label="Tutup" class="ikon-btn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+        <p class="text-sm" style="color:var(--text-muted)">Dinda Lestari chat dengan Li-Fi memakai Claude yang sama denganmu (mode Otomatis, pagu Sonnet dipakai berdua). Dia melihat jadwal dan tugasmu, tapi tidak melihat uangmu. Sandi dibuat olehmu dan disimpan sebagai hash di server.</p>
+        <p id="pasangan-peringatan" class="catatan-teman hidden">Claude belum dipasang di server (ANTHROPIC_API_KEY). Akun tetap bisa dibuat, tapi chat pasangan belum jalan.</p>
+        <ul id="pasangan-daftar" class="kartu-kertas daftar-atur"></ul>
+        <button type="button" id="btn-pasangan-tambah" class="tombol-utama">+ Akun pasangan</button>
+      </div>
+    </div>
+
+    <!-- ============ AKUN IBU PASANGAN (khusus pemilik) ============ -->
+    <div id="ibu-pasangan-modal" role="dialog" aria-modal="true" aria-label="Akun ibu pasangan" class="modal-lembar hidden absolute inset-0 z-40 bg-black/70 flex flex-col justify-end">
+      <div class="sheet-bawah w-full max-h-[88%] p-4 overflow-y-auto no-scrollbar flex flex-col gap-3" style="padding-bottom: calc(env(safe-area-inset-bottom) + 1rem);">
+        <div class="flex items-center justify-between"><h2 class="judul-halaman">Akun ibu pasangan</h2><button id="btn-tutup-ibu-pasangan" type="button" aria-label="Tutup" class="ikon-btn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+        <p class="text-sm" style="color:var(--text-muted)">Sri Wahyuni chat dengan Li-Fi memakai Claude yang sama denganmu (mode Otomatis, pagu Sonnet dipakai bertiga). Dia melihat jadwal dan tugasmu, tapi tidak melihat uangmu. Sandi dibuat olehmu dan disimpan sebagai hash di server.</p>
+        <p id="ibu-pasangan-peringatan" class="catatan-teman hidden">Claude belum dipasang di server (ANTHROPIC_API_KEY). Akun tetap bisa dibuat, tapi chat ibu pasangan belum jalan.</p>
+        <ul id="ibu-pasangan-daftar" class="kartu-kertas daftar-atur"></ul>
+        <button type="button" id="btn-ibu-pasangan-tambah" class="tombol-utama">+ Akun ibu pasangan</button>
+      </div>
+    </div>
+
+    <!-- ============ PRATINJAU AKUN (khusus pemilik) ============ -->
+    <div id="pratinjau-modal" role="dialog" aria-modal="true" aria-label="Pratinjau akun" class="modal-lembar hidden absolute inset-0 z-40 bg-black/70 flex flex-col justify-end">
+      <div class="sheet-bawah w-full max-h-[80%] p-4 overflow-y-auto no-scrollbar flex flex-col gap-3" style="padding-bottom: calc(env(safe-area-inset-bottom) + 1rem);">
+        <div class="flex items-center justify-between"><h2 class="judul-halaman">Pratinjau akun</h2><button id="btn-tutup-pratinjau" type="button" aria-label="Tutup" class="ikon-btn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+        <p class="text-sm" style="color:var(--text-muted)">Lihat Li-Fi persis seperti yang dilihat orangnya, termasuk riwayat obrolan mereka. Hanya melihat: tidak ada yang berubah di akun mereka. Chat uji dihapus saat kamu kembali.</p>
+        <ul id="pratinjau-daftar" class="kartu-kertas daftar-atur"></ul>
+      </div>
+    </div>
+
+    <!-- ============ JADWAL TEMAN ============ -->
+    <div id="jadwal-modal" role="dialog" aria-modal="true" aria-label="Jadwal saya" class="modal-lembar hidden absolute inset-0 z-40 bg-black/70 flex flex-col justify-end">
+      <div class="sheet-bawah w-full max-h-[88%] p-4 overflow-y-auto no-scrollbar flex flex-col gap-3" style="padding-bottom: calc(env(safe-area-inset-bottom) + 1rem);">
+        <div class="flex items-center justify-between"><h2 class="judul-halaman">Jadwal saya</h2><button id="btn-tutup-jadwal" type="button" aria-label="Tutup" class="ikon-btn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+        <p class="text-sm" style="color:var(--text-muted)">Catat di sini, atau minta Li-Fi lewat chat ("besok jam 3 ada kuliah"). Jam dalam WIB.</p>
+        <label class="baris-pengingat">Ingatkan sebelum mulai<select id="jadwal-pengingat"><option value="0">Tanpa pengingat</option><option value="10">10 menit</option><option value="30" selected>30 menit</option><option value="60">60 menit</option></select></label>
+        <ul id="jadwal-daftar" class="kartu-kertas daftar-atur"></ul>
+        <form id="jadwal-form" class="kartu-kertas form-jadwal hidden" novalidate>
+          <label class="kolom-profil">Judul<input id="jadwal-judul" type="text" maxlength="80" placeholder="Kuliah, rapat, nongkrong…"></label>
+          <label class="kolom-profil">Mulai<input id="jadwal-mulai" type="datetime-local"></label>
+          <label class="kolom-profil">Selesai (boleh kosong = 1 jam)<input id="jadwal-selesai" type="datetime-local"></label>
+          <label class="kolom-profil">Catatan<textarea id="jadwal-catatan" rows="2" maxlength="300" placeholder="Opsional"></textarea></label>
+          <div class="aksi-form-jadwal"><button type="submit" id="btn-jadwal-simpan" class="tombol-simpan">Simpan</button><button type="button" id="btn-jadwal-batal" class="tombol-teks">Batal</button><button type="button" id="btn-jadwal-hapus" class="tombol-teks hapus-jadwal hidden">Hapus</button></div>
+        </form>
+        <button type="button" id="btn-jadwal-tambah" class="tombol-utama">+ Jadwal</button>
+      </div>
+    </div>
+
+    <!-- ============ AJAK RAKA (akun teman) ============ -->
+    <div id="ajak-modal" role="dialog" aria-modal="true" aria-label="Ajak Raka" class="modal-lembar hidden absolute inset-0 z-40 bg-black/70 flex flex-col justify-end">
+      <div class="sheet-bawah w-full max-h-[88%] p-4 overflow-y-auto no-scrollbar flex flex-col gap-3" style="padding-bottom: calc(env(safe-area-inset-bottom) + 1rem);">
+        <div class="flex items-center justify-between"><h2 class="judul-halaman">Ajak Raka</h2><button id="btn-tutup-ajak" type="button" aria-label="Tutup" class="ikon-btn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+        <form id="ajak-form" class="flex flex-col" novalidate>
+          <label class="kolom-profil">Acara<input id="ajak-judul" type="text" maxlength="80" placeholder="Nongkrong, nonton, futsal…"></label>
+          <label class="kolom-profil">Mulai<input id="ajak-mulai" type="datetime-local"></label>
+          <label class="kolom-profil">Selesai (boleh kosong = 2 jam)<input id="ajak-selesai" type="time"></label>
+          <label class="kolom-profil">Tempat<input id="ajak-tempat" type="text" maxlength="80" placeholder="Opsional"></label>
+          <label class="kolom-profil">Catatan<textarea id="ajak-catatan" rows="2" maxlength="300" placeholder="Opsional"></textarea></label>
+          <button type="submit" id="btn-ajak-kirim" class="tombol-utama">Kirim ajakan</button>
+        </form>
+      </div>
+    </div>
+
+    <!-- ============ PEMBERITAHUAN IBU ============ -->
+    <div id="privasi-ibu-modal" role="dialog" aria-modal="true" aria-labelledby="privasi-ibu-judul" class="modal-lembar hidden absolute inset-0 z-[60] bg-black/70 flex flex-col justify-end">
+      <div class="sheet-bawah w-full max-h-[92%] p-5 overflow-y-auto no-scrollbar flex flex-col gap-3" style="padding-bottom: calc(env(safe-area-inset-bottom) + 1rem);">
+        <h2 id="privasi-ibu-judul" class="judul-halaman">Untuk Ibu</h2>
+        <ul class="daftar-privasi">
+          <li>Li-Fi ini asisten Raka. Obrolan Ibu di sini tersimpan dan bisa dilihat Raka, supaya Li-Fi bisa menyampaikan kabar dan membantu Raka.</li>
+          <li>Jangan menulis kata sandi atau nomor rekening di sini ya, Bu.</li>
+        </ul>
+        <button type="button" id="btn-setuju-ibu" class="tombol-utama">Iya, mengerti</button>
+      </div>
+    </div>
+
+    <!-- ============ PRIVASI PASANGAN ============ -->
+    <div id="privasi-pasangan-modal" role="dialog" aria-modal="true" aria-labelledby="privasi-pasangan-judul" class="modal-lembar hidden absolute inset-0 z-[60] bg-black/70 flex flex-col justify-end">
+      <div class="sheet-bawah w-full max-h-[92%] p-5 overflow-y-auto no-scrollbar flex flex-col gap-3" style="padding-bottom: calc(env(safe-area-inset-bottom) + 1rem);">
+        <h2 id="privasi-pasangan-judul" class="judul-halaman">Hai, kekasih bos</h2>
+        <ul class="daftar-privasi">
+          <li>Li-Fi di akunmu memakai Claude, AI yang sama dengan yang dipakai Raka.</li>
+          <li>Obrolanmu di sini tersimpan. Raka bisa membacanya — kamu sudah menyetujui ini.</li>
+          <li>Uang Raka (saldo, pengeluaran, tagihan) tidak bisa kamu lihat di sini.</li>
+          <li>Jangan menulis kata sandi atau nomor rekening di sini ya.</li>
+        </ul>
+        <button type="button" id="btn-setuju-pasangan" class="tombol-utama">Mengerti, lanjut</button>
+      </div>
+    </div>
+
+    <!-- ============ PRIVASI IBU PASANGAN ============ -->
+    <div id="privasi-ibu-pasangan-modal" role="dialog" aria-modal="true" aria-labelledby="privasi-ibu-pasangan-judul" class="modal-lembar hidden absolute inset-0 z-[60] bg-black/70 flex flex-col justify-end">
+      <div class="sheet-bawah w-full max-h-[92%] p-5 overflow-y-auto no-scrollbar flex flex-col gap-3" style="padding-bottom: calc(env(safe-area-inset-bottom) + 1rem);">
+        <h2 id="privasi-ibu-pasangan-judul" class="judul-halaman">Hai, Ibu Dinda</h2>
+        <ul class="daftar-privasi">
+          <li>Li-Fi di akun Ibu memakai Claude, AI yang sama dengan yang dipakai Raka.</li>
+          <li>Obrolan Ibu di sini tersimpan. Raka bisa membacanya — Ibu sudah menyetujui ini.</li>
+          <li>Uang Raka (saldo, pengeluaran, tagihan) tidak bisa Ibu lihat di sini.</li>
+          <li>Jangan menulis kata sandi atau nomor rekening di sini ya, Bu.</li>
+        </ul>
+        <button type="button" id="btn-setuju-ibu-pasangan" class="tombol-utama">Mengerti, lanjut</button>
+      </div>
+    </div>
+
+    <!-- ============ PRIVASI TEMAN ============ -->
+    <div id="privasi-modal" role="dialog" aria-modal="true" aria-labelledby="privasi-judul" class="modal-lembar hidden absolute inset-0 z-[60] bg-black/70 flex flex-col justify-end">
+      <div class="sheet-bawah w-full max-h-[92%] p-5 overflow-y-auto no-scrollbar flex flex-col gap-3" style="padding-bottom: calc(env(safe-area-inset-bottom) + 1rem);">
+        <h2 id="privasi-judul" class="judul-halaman">Tentang obrolanmu</h2>
+        <p id="privasi-pembaruan" class="text-sm hidden" style="color:var(--text-muted)">Ada pembaruan.</p>
+        <ul class="daftar-privasi">
+          <li>Li-Fi di akunmu memakai AI dari Google (Gemini, layanan gratis). Google dapat memakai isi chat untuk meningkatkan layanannya.</li>
+          <li>Li-Fi adalah asisten pribadi milik Raka. Obrolanmu tersimpan di Li-Fi dan dapat dilihat Raka sebagai pengelola, untuk memperbaiki dan mengembangkan aplikasi.</li>
+          <li>Supaya Li-Fi bisa menyambung antara kamu dan Raka, Li-Fi di akun Raka juga memakai obrolan ini, yang diproses oleh AI Claude.</li>
+          <li>Hindari menulis kata sandi, nomor kartu, atau data pribadi yang sensitif.</li>
+        </ul>
+        <button type="button" id="btn-setuju-privasi" class="tombol-utama">Mengerti, lanjut</button>
+        <button type="button" id="btn-keluar-privasi" class="tombol-teks">Keluar</button>
+      </div>
+    </div>
+
+    <!-- ============ PENGATURAN ============ -->
+    <div id="settings-modal" role="dialog" aria-modal="true" aria-label="Profil dan pengaturan" class="modal-lembar hidden absolute inset-0 z-[38] bg-black/70 flex flex-col justify-end">
+      <div class="sheet-bawah w-full max-h-[92%] p-4 overflow-y-auto no-scrollbar flex flex-col gap-4" style="padding-bottom: calc(env(safe-area-inset-bottom) + 1rem);">
+        <div class="kepala-profil">
+          <span id="profil-avatar" class="avatar-profil" aria-hidden="true">AN</span>
+          <div class="min-w-0 flex-1"><p id="profil-kepala-nama" class="nama-profil">Profil</p><p id="profil-kepala-panggil" class="sub-profil"></p></div>
+          <img id="pengaturan-maskot" src="/maskot/interaksi-pengaturan-montir.webp" alt="" class="maskot-profil" draggable="false" data-pose-jenis="interaksi" data-pose-nama="pengaturan-montir">
+          <button id="btn-tutup-pengaturan" type="button" aria-label="Tutup" class="ikon-btn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+        </div>
+
+        <section class="khusus-teman"><p class="label-grup">Jadwal</p><div class="grup-profil">
+          <button type="button" id="btn-jadwal" class="baris-profil"><svg class="ikon-baris" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg><span class="label-baris">Jadwal saya</span><span class="nilai-baris"></span><svg class="panah-lipat" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
+        </div></section>
+
+        <section class="khusus-pemilik"><p class="label-grup">Akun</p><div class="grup-profil">
+          <div class="baris-profil statis"><svg class="ikon-baris" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c1.5-3.5 4-5 7-5s5.5 1.5 7 5"/></svg><span class="label-baris">Akun saya</span><span class="nilai-baris">Aktif</span></div>
+          <button type="button" id="btn-akun-teman" class="baris-profil"><svg class="ikon-baris" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c1-3.2 3-4.6 5.5-4.6s4.5 1.4 5.5 4.6"/><circle cx="17" cy="9" r="2.4"/><path d="M16 14.2c2.4-.3 4 1 4.8 3.6"/></svg><span class="label-baris">Akun teman</span><span id="nilai-akun-teman" class="nilai-baris"></span><svg class="panah-lipat" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
+          <button type="button" id="btn-akun-pasangan" class="baris-profil"><svg class="ikon-baris" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c1-3.2 3-4.6 5.5-4.6s4.5 1.4 5.5 4.6"/><circle cx="17" cy="9" r="2.4"/><path d="M16 14.2c2.4-.3 4 1 4.8 3.6"/></svg><span class="label-baris">Akun pasangan</span><span id="nilai-akun-pasangan" class="nilai-baris"></span><svg class="panah-lipat" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
+          <button type="button" id="btn-akun-ibu-pasangan" class="baris-profil"><svg class="ikon-baris" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c1-3.2 3-4.6 5.5-4.6s4.5 1.4 5.5 4.6"/><circle cx="17" cy="9" r="2.4"/><path d="M16 14.2c2.4-.3 4 1 4.8 3.6"/></svg><span class="label-baris">Akun ibu pasangan</span><span id="nilai-akun-ibu-pasangan" class="nilai-baris"></span><svg class="panah-lipat" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
+          <button type="button" id="btn-pratinjau" class="baris-profil"><svg class="ikon-baris" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.6-6.5 9.5-6.5S21.5 12 21.5 12s-3.6 6.5-9.5 6.5S2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/></svg><span class="label-baris">Pratinjau akun</span><span class="nilai-baris"></span><svg class="panah-lipat" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
+        </div></section>
+
+        <section class="sek-profil"><p class="label-grup">Profil</p><div class="grup-profil">
+          <div class="baris-lipat">
+            <button type="button" class="kepala-lipat" aria-expanded="false"><svg class="ikon-baris" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4l10-10-4-4L4 16Z"/><path d="m13 7 4 4"/></svg><span class="label-baris">Nama &amp; cara merespons</span><span class="nilai-baris" id="profil-ringkas"></span><svg class="panah-lipat" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
+            <div class="isi-lipat"><div class="isi-lipat-dalam"><label class="kolom-profil">Nama lengkap<input id="profil-nama" type="text" maxlength="80" autocomplete="name" placeholder="Nama lengkapmu"></label>
+              <label class="kolom-profil">Nama panggilan<input id="profil-panggilan" type="text" maxlength="30" placeholder="Li-Fi memanggilmu…"></label>
+              <label class="kolom-profil">Cara Li-Fi merespons<textarea id="profil-preferensi" rows="4" maxlength="1500" placeholder="Misal: jawab singkat dulu, pakai contoh, ingatkan kalau aku lupa makan."></textarea></label>
+              <button type="button" id="btn-simpan-profil" class="tombol-simpan">Simpan</button></div></div>
+          </div>
+          <div class="baris-lipat ">
+            <button type="button" class="kepala-lipat" aria-expanded="false"><svg class="ikon-baris" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="9" r="4"/><path d="M8 13.5 6 21l6-3 6 3-2-7.5"/></svg><span class="label-baris">Karakter</span><span class="nilai-baris" id="profil-karakter"></span><svg class="panah-lipat" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
+            <div class="isi-lipat"><div class="isi-lipat-dalam"><div class="grid grid-cols-2 gap-2 mt-2" role="group" aria-label="Mode karakter">
+            <button type="button" data-mode-setelan="auto" aria-pressed="false" class="chip-filter justify-center">Otomatis</button>
+            <button type="button" data-mode-setelan="skena" aria-pressed="false" class="chip-filter justify-center">Skena</button>
+            <button type="button" data-mode-setelan="santri" aria-pressed="false" class="chip-filter justify-center">Santri</button>
+            <button type="button" data-mode-setelan="netral" aria-pressed="false" class="chip-filter justify-center">Netral</button>
+          </div><p class="muted text-xs mt-2">Otomatis: Santri di waktu ibadah, selain itu Skena. Netral: gaya AI biasa, hanya bila dipilih.</p></div></div>
+          </div>
+        </div></section>
+
+        <section class="khusus-pemilik"><p class="label-grup">Personalisasi</p><div class="grup-profil">
+          <button type="button" id="btn-ke-memori" class="baris-profil "><svg class="ikon-baris" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5Z"/><path d="m3 13 9 5 9-5"/></svg><span class="label-baris">Memori</span><span id="nav-memori-badge" class="lencana-kuning hidden">0</span><span class="nilai-baris"></span><svg class="panah-lipat" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
+          <button type="button" id="btn-ke-skill" class="baris-profil "><svg class="ikon-baris" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8Z"/></svg><span class="label-baris">Skill</span><span class="nilai-baris"></span><svg class="panah-lipat" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
+        </div></section>
+
+        <section><p class="label-grup">Aplikasi</p><div class="grup-profil">
+          <div class="baris-lipat ">
+            <button type="button" class="kepala-lipat" aria-expanded="false"><svg class="ikon-baris" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 4v16"/><path d="M12 4a8 8 0 0 1 0 16Z" fill="currentColor" stroke="none"/></svg><span class="label-baris">Tampilan</span><span class="nilai-baris" id="profil-tema"></span><svg class="panah-lipat" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
+            <div class="isi-lipat"><div class="isi-lipat-dalam"><p class="sub-isi">Tema</p><div class="grid grid-cols-3 gap-2 mt-2">
+            <button type="button" data-tema="auto" class="tema-btn chip-filter">Ikut perangkat</button>
+            <button type="button" data-tema="terang" class="tema-btn chip-filter">Terang</button>
+            <button type="button" data-tema="gelap" class="tema-btn chip-filter">Gelap</button>
+          </div><div class="khusus-ibu"><p class="sub-isi mt-3">Ukuran huruf</p><div class="grid grid-cols-3 gap-2 mt-2" role="group" aria-label="Ukuran huruf">
+            <button type="button" data-huruf="normal" aria-pressed="true" class="chip-filter justify-center">Normal</button>
+            <button type="button" data-huruf="besar" aria-pressed="false" class="chip-filter justify-center">Besar</button>
+            <button type="button" data-huruf="sangat-besar" aria-pressed="false" class="chip-filter justify-center">Sangat besar</button>
+          </div></div></div></div>
+          </div>
+          <div class="baris-lipat hidden khusus-pemilik" id="pengaturan-model">
+            <button type="button" class="kepala-lipat" aria-expanded="false"><svg class="ikon-baris" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></svg><span class="label-baris">Model AI</span><span class="nilai-baris" id="profil-model"></span><svg class="panah-lipat" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
+            <div class="isi-lipat"><div class="isi-lipat-dalam"><div class="grid grid-cols-2 gap-2 mt-2">
+            <button type="button" data-model="otomatis" class="model-btn kartu-model col-span-2">
+              <span class="block font-extrabold text-sm">Otomatis (disarankan)</span>
+              <span class="block text-xs mt-0.5" style="color:#4a4a46">Sonnet untuk analisis, gambar &amp; pesan panjang; Haiku untuk catatan harian &amp; obrolan ringan</span>
+            </button>
+            <button type="button" data-model="haiku" class="model-btn kartu-model">
+              <span class="block font-extrabold text-sm">Haiku</span>
+              <span class="block text-xs mt-0.5" style="color:#4a4a46">Cepat &amp; hemat, untuk obrolan harian</span>
+            </button>
+            <button type="button" data-model="sonnet" class="model-btn kartu-model">
+              <span class="block font-extrabold text-sm">Sonnet</span>
+              <span class="block text-xs mt-0.5" style="color:#4a4a46">Lebih pintar, ±20× lebih mahal</span>
+            </button>
+          </div>
+          <div class="baris-pagu mt-2"><div><p class="text-sm font-bold">Pagu Sonnet (mode Otomatis)</p><p id="pagu-status" class="text-xs" style="color:var(--text-muted)"></p></div>
+            <button type="button" id="btn-pagu" class="tombol-kecil">Ubah</button></div></div></div>
+          </div>
+          <button type="button" id="btn-profil-biaya" class="baris-profil khusus-pemilik"><svg class="ikon-baris" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V10M12 20V4M19 20v-7"/></svg><span class="label-baris">Biaya AI bulan ini</span><span class="nilai-baris" id="profil-biaya"></span><svg class="panah-lipat" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
+          <div class="baris-lipat">
+            <button type="button" class="kepala-lipat" aria-expanded="false"><svg class="ikon-baris" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9a6 6 0 0 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9Z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg><span class="label-baris">Notifikasi push</span><span class="nilai-baris" id="profil-push"></span><svg class="panah-lipat" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
+            <div class="isi-lipat"><div class="isi-lipat-dalam"><div class="text-sm space-y-2"><p id="push-status">Mengecek…</p>
+          <div class="flex flex-wrap gap-2">
+            <button id="btn-push-aktif" type="button" class="hidden btn-struk btn-betul" style="padding:8px 16px">🔔 Aktifkan</button>
+            <button id="btn-push-tes" type="button" class="hidden btn-struk btn-ubah" style="padding:8px 16px">Kirim tes</button>
+            <button id="btn-push-mati" type="button" class="hidden btn-kecil btn-garis" style="flex:none;padding:0 14px">Matikan di HP ini</button>
+          </div></div></div></div>
+          </div>
+          <div class="baris-lipat khusus-pemilik">
+            <button type="button" class="kepala-lipat" aria-expanded="false"><svg class="ikon-baris" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg><span class="label-baris">Keamanan &amp; privasi</span><span class="nilai-baris"></span><svg class="panah-lipat" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
+            <div class="isi-lipat"><div class="isi-lipat-dalam"><div class="text-sm space-y-2"><p class="sub-isi">Passkey (Face ID)</p><p id="passkey-status">Masuk Li-Fi cukup dengan Face ID. Kata sandi tetap bisa dipakai sebagai cadangan.</p>
+          <ul id="passkey-daftar" class="space-y-1.5"></ul>
+          <button id="btn-passkey-tambah" type="button" class="btn-struk btn-betul" style="padding:8px 16px">🔑 Tambah passkey</button><p class="sub-isi mt-3">Status AI</p><p>Otak AI: <strong id="info-otak">…</strong></p>
+          <p id="info-privasi">…</p></div></div></div>
+          </div>
+        </div></section>
+
+        <section><div class="grup-profil">
+          <button type="button" id="btn-perbarui" class="baris-profil "><svg class="ikon-baris" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.6-5.9M20 4v5h-5"/></svg><span class="label-baris">Perbarui aplikasi</span><span class="nilai-baris" id="profil-versi"></span><svg class="panah-lipat" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
+          <button id="btn-keluar" type="button" class="baris-profil baris-bahaya"><svg class="ikon-baris" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 16l-4-4 4-4M6 12h10"/></svg><span class="label-baris">Keluar &amp; kunci Li-Fi</span></button>
+        </div></section>
+      </div>
+    </div>
+
+    <div id="pwa-toast" role="status" aria-live="polite" class="hidden absolute left-4 right-4 z-50 toast-kertas text-sm font-semibold" style="bottom: calc(env(safe-area-inset-bottom) + 5rem);">
+      <span id="pwa-toast-text"></span>
+    </div>
+  </div>
+
+  <script src="/maskot.js"></script>
+  <dialog id="sesuaikan-dialog" aria-labelledby="sesuaikan-judul">
+    <div class="sesuaikan-kepala"><h2 id="sesuaikan-judul">Sesuaikan obrolan</h2><button id="btn-tutup-sesuaikan" type="button" aria-label="Tutup Sesuaikan">✕</button></div>
+    <button id="btn-gaya" type="button" title="Ketuk untuk mengganti: Otomatis, Skena, Santri, Netral">Gaya bahasa <span id="gaya-label">Otomatis</span></button>
+    <button id="btn-ngobrol" type="button" title="Ketuk untuk mengganti: Otomatis, Selalu, Mati">Mode ngobrol <span id="ngobrol-label">Otomatis</span></button>
+    <button id="btn-memori-aktif" type="button" aria-expanded="false" class="hidden">Ingatan terpakai <span id="memori-aktif-jumlah">0</span></button>
+    <p class="sesuaikan-petunjuk">Ketuk pilihan untuk mengganti · Semua obrolan</p>
+    <details><summary>Tentang dikte</summary><p>Audio dapat diproses penyedia browser. Li-Fi tidak menyimpan rekaman. Pengaturan berlaku di perangkat ini.</p></details>
+  </dialog>
+  <script src="/dikte.js"></script>
+  <script src="/popover.js"></script>
+  <script src="/geser-lembar.js"></script>
+  <dialog id="rumah-poster-dialog" aria-label="Poster album di kamar Li-Fi"><button id="rumah-poster-tutup" type="button">Tutup poster ✕</button><img id="rumah-poster-gambar" alt="Poster album pilihan pengguna" decoding="async"></dialog>
+  <script src="/rumah-poster.js"></script>
+  <script src="/rumah.js"></script>
+  <dialog id="pemilih-halaman" aria-label="Pilih halaman"><div role="menu" aria-label="Halaman utama"><button id="btn-ke-chat" type="button" role="menuitemradio" aria-checked="true" data-halaman="chat">Chat <span>Percakapan dengan Li-Fi</span></button><button id="btn-ke-agent" type="button" role="menuitemradio" aria-checked="false" data-halaman="rumah">Rumah Li-Fi <span>Keseharian dan aktivitas Li-Fi</span></button></div></dialog>
+  <script src="/halaman.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>

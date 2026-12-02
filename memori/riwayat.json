@@ -1,0 +1,16 @@
+[
+ {
+  "waktu": "2026-01-05T06:45+07:00",
+  "mode": "pagi",
+  "judul": "Senin: kuliah pagi & nyicil tugas",
+  "pembuka": "Pagi Raka, cuaca cerah berawan. (Contoh data palsu untuk showcase.)",
+  "saran": "Ada jeda 10.00–13.00: pas buat nyicil Laporan Praktikum sebelum tenggat Rabu."
+ },
+ {
+  "waktu": "2026-01-05T21:30+07:00",
+  "mode": "malam",
+  "judul": "Besok: presentasi kelompok",
+  "pembuka": "Malam Raka, hari ini 2 tugas selesai. (Contoh data palsu untuk showcase.)",
+  "saran": "Siapkan slide presentasi malam ini, tidur sebelum 23.00."
+ }
+]

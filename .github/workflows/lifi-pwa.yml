@@ -1,0 +1,86 @@
+name: Li-Fi · Deploy
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'pwa/**'
+      - '!pwa/uji/**'   # skrip uji lokal tidak perlu deploy
+      - '.github/workflows/lifi-pwa.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: lifi-pwa
+  cancel-in-progress: false
+
+jobs:
+  pasang:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: pwa
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_D1_ID: ${{ secrets.CLOUDFLARE_D1_ID }}
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
+      NOTION_DB_TUGAS: ${{ secrets.NOTION_DB_TUGAS }}
+      NOTION_DB_TAGIHAN: ${{ secrets.NOTION_DB_TAGIHAN }}
+      NOTION_DB_TRANSAKSI: ${{ secrets.NOTION_DB_TRANSAKSI }}
+      NOTION_DB_BUDGETING: ${{ secrets.NOTION_DB_BUDGETING }}
+      NOTION_DB_ARSIP: ${{ secrets.NOTION_DB_ARSIP }}
+      NOTION_DB_KEBIASAAN: ${{ secrets.NOTION_DB_KEBIASAAN }}
+      NOTION_DS_ACCOUNTS: ${{ secrets.NOTION_DS_ACCOUNTS }}
+      NOTION_DS_LAPORAN: ${{ secrets.NOTION_DS_LAPORAN }}
+      NOTION_DS_ARSIP: ${{ secrets.NOTION_DS_ARSIP }}
+      NOTION_PAGE_PROFIL: ${{ secrets.NOTION_PAGE_PROFIL }}
+      NOTION_PAGE_KONTEKS: ${{ secrets.NOTION_PAGE_KONTEKS }}
+      NOTION_PAGE_LIFI: ${{ secrets.NOTION_PAGE_LIFI }}
+      IBADAH_ICS: ${{ secrets.IBADAH_ICS }}
+      ASAL: ${{ secrets.ASAL }}
+      GITHUB_REPO: ${{ github.repository }}
+      LIFI_SANDI: ${{ secrets.LIFI_SANDI }}
+      LIFI_SESI_RAHASIA: ${{ secrets.LIFI_SESI_RAHASIA }}
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      GOOGLE_SA_JSON: ${{ secrets.GOOGLE_SA_JSON }}
+      GCAL_ID: ${{ secrets.GCAL_ID }}
+      GCAL_ICS_URL: ${{ secrets.GCAL_ICS_URL }}
+      LIFI_GITHUB_TOKEN: ${{ secrets.LIFI_GITHUB_TOKEN }}   # tombol laporan notifikasi -> repository_dispatch
+      LIFI_SANDI_IBU: ${{ secrets.LIFI_SANDI_IBU }}         # opsional: kata sandi akun ibu (mode ibu)
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cek semua secret sudah diisi
+        run: |
+          kurang=""
+          for v in CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID CLOUDFLARE_D1_ID GEMINI_API_KEY NOTION_TOKEN LIFI_SANDI LIFI_SESI_RAHASIA; do
+            if [ -z "${!v}" ]; then echo "::error::Secret $v belum diisi di Settings > Secrets and variables > Actions"; kurang=1; fi
+          done
+          if [ ${#LIFI_SANDI} -lt 10 ]; then echo "::error::LIFI_SANDI minimal 10 karakter"; kurang=1; fi
+          if [ ${#LIFI_SESI_RAHASIA} -lt 32 ]; then echo "::error::LIFI_SESI_RAHASIA minimal 32 karakter"; kurang=1; fi
+          [ -z "$kurang" ]
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: pwa/package-lock.json
+
+      - name: Pasang alat
+        run: npm ci
+
+      - name: Isi ID database D1
+        run: sed -i "s/__D1_ID__/${CLOUDFLARE_D1_ID}/" wrangler.toml
+
+      - name: Perbarui struktur database (migrasi D1)
+        run: npx wrangler d1 migrations apply DB --remote
+
+      - name: Pasang Worker + tampilan
+        run: npx wrangler deploy
+
+      - name: Pasang secret ke Worker
+        run: |
+          node -e 'const e=process.env; const r={GEMINI_API_KEY:e.GEMINI_API_KEY, NOTION_TOKEN:e.NOTION_TOKEN, LIFI_SANDI:e.LIFI_SANDI, LIFI_SESI_RAHASIA:e.LIFI_SESI_RAHASIA}; if (e.ANTHROPIC_API_KEY) r.ANTHROPIC_API_KEY=e.ANTHROPIC_API_KEY; for (const k of ["GOOGLE_SA_JSON","GCAL_ID","GCAL_ICS_URL","LIFI_GITHUB_TOKEN","LIFI_SANDI_IBU","NOTION_DB_TUGAS","NOTION_DB_TAGIHAN","NOTION_DB_TRANSAKSI","NOTION_DB_BUDGETING","NOTION_DB_ARSIP","NOTION_DB_KEBIASAAN","NOTION_DS_ACCOUNTS","NOTION_DS_LAPORAN","NOTION_DS_ARSIP","NOTION_PAGE_PROFIL","NOTION_PAGE_KONTEKS","NOTION_PAGE_LIFI","IBADAH_ICS","ASAL","GITHUB_REPO"]) if (e[k]) r[k]=e[k]; require("fs").writeFileSync("/tmp/rahasia.json", JSON.stringify(r))'
+          npx wrangler secret bulk /tmp/rahasia.json
+          rm -f /tmp/rahasia.json

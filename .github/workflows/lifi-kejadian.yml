@@ -1,0 +1,59 @@
+name: Li-Fi · Kejadian
+
+on:
+  # Shortcut lokasi, tombol notifikasi, dan patroli (dipicu aplikasi Li-Fi sesuai jendela & interval di tab Pengingat)
+  repository_dispatch:
+    types: [lifi-kejadian]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: lifi-memori
+  cancel-in-progress: false
+
+jobs:
+  kejadian:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Pasang pustaka kalender
+        run: pip install --quiet icalendar recurring-ical-events google-auth cryptography
+      - name: Jalankan Li-Fi Kejadian
+        env:
+          NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
+          NOTION_DB_TUGAS: ${{ secrets.NOTION_DB_TUGAS }}
+          NOTION_DB_TAGIHAN: ${{ secrets.NOTION_DB_TAGIHAN }}
+          NOTION_DB_TRANSAKSI: ${{ secrets.NOTION_DB_TRANSAKSI }}
+          NOTION_DB_BUDGETING: ${{ secrets.NOTION_DB_BUDGETING }}
+          NOTION_DB_ARSIP: ${{ secrets.NOTION_DB_ARSIP }}
+          NOTION_DB_TEMPAT: ${{ secrets.NOTION_DB_TEMPAT }}
+          NOTION_PAGE_PROFIL: ${{ secrets.NOTION_PAGE_PROFIL }}
+          NOTION_PAGE_KALENDER_AKADEMIK: ${{ secrets.NOTION_PAGE_KALENDER_AKADEMIK }}
+          IBADAH_ICS_URL: ${{ secrets.IBADAH_ICS_URL }}
+          BMKG_ADM4: ${{ secrets.BMKG_ADM4 }}
+          BMKG_ADM4_KAMPUNG: ${{ secrets.BMKG_ADM4_KAMPUNG }}
+          BMKG_KECAMATAN_DOMISILI: ${{ secrets.BMKG_KECAMATAN_DOMISILI }}
+          BMKG_KECAMATAN_KAMPUNG: ${{ secrets.BMKG_KECAMATAN_KAMPUNG }}
+          LOKASI_DOMISILI: ${{ secrets.LOKASI_DOMISILI }}
+          LOKASI_KAMPUNG: ${{ secrets.LOKASI_KAMPUNG }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
+          PRIVASI: ${{ vars.PRIVASI || 'ketat' }}
+          GCAL_ICS_URL: ${{ secrets.GCAL_ICS_URL }}
+          GOOGLE_SA_JSON: ${{ secrets.GOOGLE_SA_JSON }}
+          GCAL_ID: ${{ secrets.GCAL_ID }}
+          GCAL_RUTIN_ID: ${{ secrets.GCAL_RUTIN_ID }}
+          LIFI_SESI_RAHASIA: ${{ secrets.LIFI_SESI_RAHASIA }}   # kunci kirim notifikasi ke aplikasi Li-Fi
+          LIFI_PWA_URL: ${{ vars.LIFI_PWA_URL }}
+          PAYLOAD: ${{ toJSON(github.event.client_payload) }}
+        run: python3 scripts/lifi_kejadian.py
+      - name: Simpan status Li-Fi
+        run: |
+          git config user.name "lifi-bot"
+          git config user.email "lifi-bot@users.noreply.github.com"
+          git add memori/status.json
+          git commit -m "Li-Fi: perbarui status" || echo "Tidak ada perubahan"
+          git pull --rebase --quiet || true
+          git push

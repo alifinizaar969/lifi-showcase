@@ -1,0 +1,26 @@
+name: Li-Fi · Tagihan bulanan
+
+on:
+  # Dipicu aplikasi Li-Fi (cron Worker) sesuai tanggal & jam di tab Pengingat
+  repository_dispatch:
+    types: [tagihan-bulanan]
+  workflow_dispatch:
+    inputs:
+      uji_coba:
+        description: "Uji coba saja (tidak menulis ke Notion)"
+        type: boolean
+        default: true
+
+jobs:
+  buat-tagihan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Buat tagihan Tiap Bulan
+        env:
+          NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
+          NOTION_DB_TAGIHAN: ${{ secrets.NOTION_DB_TAGIHAN }}
+          LIFI_SESI_RAHASIA: ${{ secrets.LIFI_SESI_RAHASIA }}   # kunci kirim notifikasi ke aplikasi Li-Fi
+          LIFI_PWA_URL: ${{ vars.LIFI_PWA_URL }}
+          UJI_COBA: ${{ github.event_name == 'workflow_dispatch' && inputs.uji_coba || 'false' }}
+        run: python3 scripts/tagihan_bulanan.py
